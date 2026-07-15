@@ -1,0 +1,65 @@
+# ticket-team
+
+Claude Code plugin die GitLab-tickets oppakt met een team van agents die elk alleen hun eigen context kennen: **intake → plan (jij keurt goed) → bouwen → testen (jij klikt zelf na) → review → draft-MR**.
+
+- De pipeline **leest alleen** van GitLab — er wordt nooit een comment of label op het ticket geplaatst. De enige schrijfactie is de draft-MR aan het eind, na jouw bevestiging.
+- Alle voortgang staat **buiten de projectrepo**, in `~/.claude/ticket-work/<ticket-project-key>/<ticket-id>/` (gesleuteld aan het GitLab-project waar het ticket leeft) — hervatten kan dagen later in een verse sessie.
+- Bij een onduidelijk ticket stopt de pipeline met gerichte vragen; moet de klant antwoorden, dan pauzeert hij (`waiting_for_context`) tot jij hem opnieuw start.
+- De intake herkent vier tickettypes: **bug**, **feature**, **change** en **research**. Research-tickets volgen een eigen pad: onderzoeksplan (jij keurt goed) → onderzoeksrapport + advies voor een vervolgticket — géén branch of MR.
+
+## Installatie (globaal, eenmalig)
+
+```
+/plugin marketplace add /home/elgentos/workspace/prive/ai-work
+/plugin install ticket-team@ticket-team
+```
+
+Daarna is de plugin in élke repo beschikbaar. Tijdens ontwikkeling aan de plugin zelf: `claude --plugin-dir /home/elgentos/workspace/prive/ai-work` en itereren met `/reload-plugins`.
+
+Vereisten: `glab` CLI geauthenticeerd op gitlab.elgentos.nl (`glab auth login --hostname gitlab.elgentos.nl`), draaien vanuit de projectrepo, lokale omgeving via magebox.
+
+## Eerst invullen: jouw criteria
+
+Twee bestanden bevatten placeholders die je zelf moet invullen (de agents waarschuwen zolang de PLACEHOLDER-marker erin staat):
+
+- `criteria/intake-criteria.md` — wanneer is een ticket duidelijk genoeg om op te pakken?
+- `criteria/code-standards.md` — elgentos-conventies en no-go's voor de reviewer (aanvullend op de Magento2 phpcs-ruleset).
+
+Daarnaast is er `criteria/writing-style.md` (al ingevuld, aanpasbaar): de schrijfstijlgids die AI-patronen weert uit alle tekst richting GitLab of de klant — MR-beschrijvingen, MR-comments, concept-klantvragen en concept-vervolgtickets. Gebaseerd op de MIT-gelicenseerde "Humanizer", vertaald naar onze context; volledig in de plugin opgenomen, geen externe afhankelijkheid.
+
+Let op: na globale installatie draait Claude Code een **geïnstalleerde kopie** van de plugin. Heb je de criteria (of iets anders in de plugin) aangepast, werk de plugin dan bij: `/plugin marketplace update ticket-team` en daarna de plugin updaten via `/plugin`. Tijdens het sleutelen aan de plugin zelf is `claude --plugin-dir /home/elgentos/workspace/prive/ai-work` handiger — die gebruikt altijd de live bestanden.
+
+## Gebruik
+
+```
+/ticket-team:work https://gitlab.elgentos.nl/klant/magento2/-/issues/795   # altijd de volledige URL
+/ticket-team:work 795            # kaal nummer = hervatten (mag alleen als het één bestaand dossier raakt)
+/ticket-team:status              # waar was ik gebleven, over alle projecten
+```
+
+Geef bij een **nieuw** ticket altijd de volledige issue-URL — dan staat ondubbelzinnig vast in welk GitLab-project het leeft (ticketnummers bestaan in élk project). Een kaal nummer werkt alleen om te hervatten en alleen als het exact één bestaand dossier raakt.
+
+**Store met een eigen GitLab-project.** Sommige codebases bedienen meerdere webshops die elk hun eigen GitLab-project voor tickets hebben (bv. de `sudac`-store binnen `momabeauty/magento2`). Sta je in zo'n repo en pak je een ticket uit dat aparte project op, dan vraagt de preflight één keer of dat ticket in dít project thuishoort. Zeg je ja, dan onthoudt hij dat in `~/.claude/ticket-work/repo-map.json` en vraagt het daarna nooit meer — je maakt dat bestand dus nooit zelf aan. Heeft de applicatie juist een eigen losse repo (bv. `carnavalskleding/carnavalskleding-statusapplicatie` naast `carnavalskleding/magento2`), dan zeg je nee en wissel je naar die checkout. Het dossier hangt altijd aan het **ticket-project**, niet aan de repo, dus tickets met hetzelfde nummer uit verschillende projecten botsen nooit.
+
+Checkpoints waar jij aan zet bent:
+1. **Plan-goedkeuring** — akkoord, aanpassen (met feedback, onbeperkt) of stoppen.
+2. **Handmatige test** — de tester levert een checklist met precies de punten die niet automatisch te testen waren (je ziet ook de verhouding automatisch geverifieerd vs. handmatig). Blijkt hier het plán fout in plaats van de bouw, dan kun je direct terug naar de planner.
+
+Vangrails: de test-fix-loop stopt na 3 rondes en de review-fix-loop na 2 — daarna beslis jij. Na review-fixes draait altijd een regressie-herteest (jouw goedgekeurde gedrag mag niet meer stiekem veranderen). De oplevering is altijd een **draft-MR** met een `Closes`-regel in de beschrijving (cross-project — bv. `Closes momabeauty/sudac#334` — als het ticket in een ander project dan de repo leeft) en een comment met testinstructies.
+
+Testen gaat automatisch: de pipeline detecteert de test-URL via `magebox list`, start de omgeving zo nodig (`magebox start`), leidt de admin-URL af via `bin/magento info:adminuri` en maakt lokaal een admin-testaccount aan als dat er nog niet is. De plugin levert een **eigen headless browser** mee (aparte Playwright-server — je ziet dus geen venster verschijnen) en de tester bouwt per project een `test-instructions.md` op (inlogflow, testaccounts, valkuilen) — één keer uitvogelen, elk volgend ticket profiteert. Bij meerdere onafhankelijke scenario's draaien er **parallelle testers** (browserwerk bij één tester, phpunit/CLI-scenario's parallel ernaast).
+
+## Het team
+
+| Agent | Doet | Mag |
+|---|---|---|
+| intake | ticket-dossier: beschrijving, álle comments, gelinkte tickets/MR's, vergelijkbare issues | GitLab lezen |
+| planner | root cause (bug), module-analyse (feature/change), onderzoeksplan (research) | code lezen |
+| builder | plan uitvoeren, commit per stap, module-README bij nieuwe features | code schrijven, bin/magento, composer, db lezen |
+| tester | per acceptatiecriterium: Playwright, phpunit, CLI-checks; handmatige checklist | testen, testbestanden schrijven |
+| reviewer | phpcs Magento2, eigen standaarden, scope vs. plan, security/performance | code lezen |
+| researcher | onderzoeksplan uitvoeren, rapport + advies vervolgticket | code + db lezen |
+
+## Resetten / archiveren
+
+Opnieuw beginnen aan een ticket: de orchestrator biedt dit zelf aan bij een afgerond ticket (werkmap wordt hernoemd naar `<id>-archive-<datum>`). Handmatig kan ook: verwijder of hernoem `~/.claude/ticket-work/<ticket-project-key>/<ticket-id>/`. Let op: de oude feature branch en een eventuele MR blijven op GitLab bestaan — een nieuwe run krijgt automatisch een `-2`-branchnaam.

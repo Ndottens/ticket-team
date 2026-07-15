@@ -1,0 +1,14 @@
+{
+  "name": "ticket-team",
+  "description": "Lokale marketplace voor de ticket-team plugin van elgentos.",
+  "owner": {
+    "name": "Nick (elgentos)"
+  },
+  "plugins": [
+    {
+      "name": "ticket-team",
+      "source": "./",
+      "description": "Multi-agent team dat GitLab-tickets oppakt: intake, planning, bouwen, testen, review en oplevering als draft-MR."
+    }
+  ]
+}
