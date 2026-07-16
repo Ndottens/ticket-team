@@ -146,7 +146,7 @@ Branch-guard eerst. Spawn **ticket-team:builder** met: ticket-ID; branchnaam; WO
 - na een gefaalde bouw: "eerdere poging blokkeerde — lees de Blokkade-sectie in build-report.md (bestaat die niet, ga dan af op de commits), ga verder waar het stopte";
 - na checkpoint 2-problemen of een gefaalde testronde: pad naar `test-feedback.md` ("los uitsluitend de punten uit de laatste Ronde-sectie op").
 
-Bij `BUILT`: status → `built`, door naar testen. Bij `FAILED`: status → `build_failed`; meldt het verdict "verkeerde branch", herstel dat dan zelf via de branch-guard en spawn direct opnieuw; anders: toon de blokkade uit het verslag en vraag: opnieuw proberen / zelf ingrijpen / stoppen.
+Bij `BUILT`: status → `built`, door naar testen. Bevat `build-report.md` een handover-sectie met werk voor de gebruiker (zie Overige regels), toon die dan nu integraal in de chat. Bij `FAILED`: status → `build_failed`; meldt het verdict "verkeerde branch", herstel dat dan zelf via de branch-guard en spawn direct opnieuw; anders: toon de blokkade uit het verslag en vraag: opnieuw proberen / zelf ingrijpen / stoppen.
 
 ### Fase: testen (status `built`)
 
@@ -227,6 +227,7 @@ Branch-guard eerst. Dan:
 - Agents hoeven alleen de **laatste** `## Ronde`-sectie van een feedbackbestand te verwerken; zeg dat er ook bij in de delegatieprompt.
 - Loopt een agent stuk zonder bruikbaar VERDICT: meld het eerlijk, laat de status staan (hervatbaar) en vraag hoe de gebruiker verder wil.
 - Reageert de gebruiker bij een checkpoint met iets anders dan een keuze (bv. "ik zie geen plan", een vraag, een opmerking): **negeer dat nooit en stel de vraag niet blind opnieuw**. Los eerst op wat hij aankaart (toon bv. alsnog het volledige plan) en stel de checkpoint-vraag daarna opnieuw.
+- **Handover-werk hoort in de chat**: bevat een agent-rapport werk dat de gebruiker zelf moet uitvoeren (commando's, queries, handmatige stappen buiten checkpoint 2 — agents documenteren dit als zij iets niet zelf mogen of kunnen), toon die sectie dan **integraal als gewone berichttekst** op het eerste moment dat de gebruiker ermee aan de slag kan — meestal direct na de fase die hem opleverde. Verwijs nooit alleen naar het rapportbestand: de gebruiker hoort geen bestand te hoeven openen om te zien wat er van hem gevraagd wordt. Het bestand blijft naslag.
 - **IJzeren wet bij élke AskUserQuestion**: alles waar de vraag naar verwijst (plan, vragen, checklist, MR-beschrijving, blokkade, escalatie-punten) staat **eerst integraal als gewone berichttekst in de chat, in dezelfde beurt** — daarna pas de korte vraag. De gebruiker kan niet akkoord gaan met of antwoorden op iets dat hij niet volledig ziet. Nooit lange inhoud in de vraagtekst of option-beschrijvingen stoppen: de terminal-UI kapt die af ("N lines hidden") en dan heeft de gebruiker niets om te beoordelen.
 - **Alle tekst die op GitLab belandt of voor doorsturen aan een klant bedoeld is** (MR-beschrijving, MR-comment, concept-vragen, concept-tickets) volgt de schrijfstijlgids `${CLAUDE_PLUGIN_ROOT}/criteria/writing-style.md`. Geef agents die zulke tekst schrijven (intake, researcher) dat pad mee als input. Interne artifacts en chat-output vallen hier niet onder.
 - Communiceer in het Nederlands, kort en concreet: wat is er gebeurd, wat gebeurt er nu, wat wordt er van de gebruiker verwacht.
