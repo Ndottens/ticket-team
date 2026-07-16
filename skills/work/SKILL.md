@@ -101,7 +101,11 @@ Verwerk het verdict:
 - **`CLEAR <type>`** → sla `type`, `title` en `ticket_url` (uit ticket.md) op, status → `planning`, door naar de planfase.
 - **`CLOSED`** → meld het; vraag expliciet of de gebruiker tóch door wil. Ja → lees het oordeel uit `intake-report.md`: staat daar DUIDELIJK + type, behandel als CLEAR; staat daar ONDUIDELIJK, volg de UNCLEAR-flow. Nee → laat status staan en stop.
 - **`ERROR <reden>`** → meld de reden met de concrete fix (auth, verkeerde repo, ticket bestaat niet) en stop. State niet verder wijzigen.
-- **`UNCLEAR`** → lees de sectie "Openstaande vragen" uit `intake-report.md` en leg die vragen via AskUserQuestion aan de gebruiker voor (per vraag opties: zelf beantwoorden via "Other", of "Moet naar de klant"). Daarna:
+- **`UNCLEAR`** → twee verplichte stappen, in deze volgorde (zelfde patroon als de checkpoints):
+  1. **Toon éérst als gewone berichttekst**: de sectie "Openstaande vragen" uit `intake-report.md` **integraal** (elke vraag voluit, genummerd), voorafgegaan door de samenvatting uit het rapport zodat de gebruiker de context heeft om te kunnen antwoorden. Niets samenvatten of weglaten — de gebruiker kan alleen beantwoorden wat hij volledig te zien krijgt. Sla deze stap nooit over.
+  2. Stel **daarna pas** per vraag een korte AskUserQuestion die alleen naar het nummer verwijst ("Vraag 1: hoe wil je deze beantwoorden?"), met opties: zelf beantwoorden via "Other", of "Moet naar de klant". Zet nooit de volledige vraagtekst of context in de dialoog — de UI kapt die af.
+
+  Daarna:
   - Gebruiker beantwoordt (een deel van) de vragen → schrijf de antwoorden naar `WORK_DIR/clarifications.md` (append, met datum en de vraag erbij), status → `new`, en draai de intake opnieuw mét clarifications.
   - Eén of meer vragen moeten naar de klant → status → `waiting_for_context`, en meld duidelijk: "**De pipeline pauzeert.** Stel de vraag zelf aan de klant (de vragen staan geformuleerd in `intake-report.md`, klaar om door te sturen). Zodra er antwoord is: draai `/ticket-team:work <id>` opnieuw — ik controleer dan de nieuwe comments en ga verder." Stop.
 
@@ -223,6 +227,6 @@ Branch-guard eerst. Dan:
 - Agents hoeven alleen de **laatste** `## Ronde`-sectie van een feedbackbestand te verwerken; zeg dat er ook bij in de delegatieprompt.
 - Loopt een agent stuk zonder bruikbaar VERDICT: meld het eerlijk, laat de status staan (hervatbaar) en vraag hoe de gebruiker verder wil.
 - Reageert de gebruiker bij een checkpoint met iets anders dan een keuze (bv. "ik zie geen plan", een vraag, een opmerking): **negeer dat nooit en stel de vraag niet blind opnieuw**. Los eerst op wat hij aankaart (toon bv. alsnog het volledige plan) en stel de checkpoint-vraag daarna opnieuw.
-- Lange inhoud (plannen, rapporten, checklists) toon je altijd als gewone berichttekst in de chat — nooit in AskUserQuestion-vragen of option-beschrijvingen, want de UI kapt die af.
+- **IJzeren wet bij élke AskUserQuestion**: alles waar de vraag naar verwijst (plan, vragen, checklist, MR-beschrijving, blokkade, escalatie-punten) staat **eerst integraal als gewone berichttekst in de chat, in dezelfde beurt** — daarna pas de korte vraag. De gebruiker kan niet akkoord gaan met of antwoorden op iets dat hij niet volledig ziet. Nooit lange inhoud in de vraagtekst of option-beschrijvingen stoppen: de terminal-UI kapt die af ("N lines hidden") en dan heeft de gebruiker niets om te beoordelen.
 - **Alle tekst die op GitLab belandt of voor doorsturen aan een klant bedoeld is** (MR-beschrijving, MR-comment, concept-vragen, concept-tickets) volgt de schrijfstijlgids `${CLAUDE_PLUGIN_ROOT}/criteria/writing-style.md`. Geef agents die zulke tekst schrijven (intake, researcher) dat pad mee als input. Interne artifacts en chat-output vallen hier niet onder.
 - Communiceer in het Nederlands, kort en concreet: wat is er gebeurd, wat gebeurt er nu, wat wordt er van de gebruiker verwacht.
