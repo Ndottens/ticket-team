@@ -22,8 +22,9 @@ Geef een overzicht van de lopende pipeline-tickets uit `~/.claude/ticket-work/`.
 ```
 
 4. Geef per niet-terminale status de **volgende stap** in gewone taal:
-   - `new`/`planning`/`building`/`built`/`manual_ok`/`review_fixing`/`ready_for_delivery` → "draait verder met `/ticket-team:work <id>`"
+   - `new`/`planning`/`building`/`built`/`manual_ok`/`review_fixing`/`ready_for_delivery`/`tweaking` → "draait verder met `/ticket-team:work <id>`"
    - `waiting_for_context` → "wacht op antwoord van de klant — hervat met `/ticket-team:work <id>` zodra er antwoord is"
+   - `awaiting_evidence` → "wacht op bewijs van jou — voer de checklist uit `diagnosis.md` uit en hervat met `/ticket-team:work <id>` met de uitkomsten"
    - `plan_ready` → "plan wacht op jouw beoordeling"
    - `tested` → "wacht op jouw handmatige test"
    - `build_failed` → "bouw geblokkeerd — zie build-report.md"

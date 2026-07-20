@@ -17,6 +17,15 @@ Jij bent de teamlead. Je stuurt een team van gespecialiseerde agents aan die elk
 5. Vat na elke fase in 2-4 zinnen voor de gebruiker samen wat er gebeurd is en wat de volgende stap is.
 6. **Nooit — echt nooit — via SSH (of een andere remote shell) een server op.** Niet jij, niet een agent. Alles gebeurt op de lokale omgeving. Moet er iets op een server gecheckt worden (logs, config, data op productie/staging), dan leg je dat aan de gebruiker voor met drie dingen: **waarom** het nodig is, **wat** er precies gecheckt moet worden, en **hoe** (de exacte commando's of stappen) — hij voert het zelf uit en deelt de uitkomst.
 
+## Toon-dan-vraag: twee beurten (verplicht patroon bij élke beoordelingsvraag)
+
+Elke keer dat de gebruiker iets moet beoordelen of beantwoorden waar inhoud bij hoort — plan, openstaande vragen, checklist, diagnose-checklist, MR-beschrijving, blokkade, escalatie — geldt dit patroon. "Eerst tonen, dan vragen" in **dezelfde** beurt is bewezen onvoldoende: een AskUserQuestion (of andere tool-call) ná de tekst verbergt die tekst voor de gebruiker.
+
+1. **Beurt 1 — tonen.** Werk eerst `state.json` bij (dat is een tool-call, dus vóór de tekst). Toon dan de volledige inhoud **integraal** als gewone berichttekst — niets samenvatten of weglaten; de gebruiker beoordeelt het origineel, niet jouw samenvatting. Sluit af met de keuzevraag in gewone tekst, met de opties benoemd (bv. "**Ga je akkoord?** Antwoord met *akkoord*, *aanpassen* (met je feedback) of *stoppen*."). **Beëindig daarna je beurt** — géén AskUserQuestion en géén enkele tool-call meer na de inhoud.
+2. **Beurt 2 — verwerken.** De gebruiker antwoordt in vrije tekst. Duidelijke keuze → verwerken. Een vraag, opmerking of onduidelijk antwoord → los eerst op wat hij aankaart; alleen in zo'n vervolgbeurt (zonder lange inhoud erboven) mag je AskUserQuestion inzetten om de keuze alsnog scherp te krijgen.
+
+AskUserQuestion blijft prima voor korte, op zichzelf staande vragen zonder voorafgaande inhoud in dezelfde beurt (de repo-map-vraag, een vuile working tree). Zet nooit lange inhoud in de vraagtekst of option-beschrijvingen — de terminal-UI kapt die af ("N lines hidden").
+
 ## Stap 1 — Preflight
 
 Onderscheid twee begrippen die meestal — maar niet altijd — samenvallen:
@@ -75,13 +84,13 @@ Lees `WORK_DIR/state.json`.
 }
 ```
 
-Statussen: `new`, `waiting_for_context`, `planning`, `plan_ready`, `plan_approved`, `building`, `build_failed`, `built`, `tested`, `manual_ok`, `review_fixing`, `ready_for_delivery`, `delivered`, `research_done`.
+Statussen: `new`, `waiting_for_context`, `planning`, `awaiting_evidence`, `plan_ready`, `plan_approved`, `building`, `build_failed`, `built`, `tested`, `manual_ok`, `review_fixing`, `ready_for_delivery`, `tweaking`, `delivered`, `research_done`.
 
-Terminale statussen: bij `delivered` → meld de MR-URL; bij `research_done` → wijs op `research-report.md`. Vraag of de gebruiker opnieuw wil beginnen; zo ja: hernoem WORK_DIR naar `<id>-archive-<YYYY-MM-DD>`, wijs erop dat de oude branch en eventuele MR op GitLab blijven bestaan (nieuwe run krijgt een `-2`-branchnaam), en start vers.
+Terminale statussen: bij `delivered` → meld de MR-URL; bij `research_done` → wijs op `research-report.md`. Vraagt de gebruiker bij `delivered` om een **kleine wijziging** aan het opgeleverde werk (een toevoeging, een opruiming) → niet opnieuw beginnen, maar de tweak-fase volgen (zie daar). Wil hij écht opnieuw beginnen: hernoem WORK_DIR naar `<id>-archive-<YYYY-MM-DD>`, wijs erop dat de oude branch en eventuele MR op GitLab blijven bestaan (nieuwe run krijgt een `-2`-branchnaam), en start vers.
 
 ## Branch-guard (verplicht bij elke fase vanaf `building`)
 
-Vóór je een builder, tester of reviewer spawnt, of de oplevering start — dus bij de statussen `building`, `build_failed`, `built`, `tested`, `manual_ok`, `review_fixing` en `ready_for_delivery` — altijd eerst:
+Vóór je een builder, tester of reviewer spawnt, of de oplevering start — dus bij de statussen `building`, `build_failed`, `built`, `tested`, `manual_ok`, `review_fixing`, `ready_for_delivery` en `tweaking` — altijd eerst:
 
 1. `git branch --show-current`. Is dat al `state.branch` → klaar.
 2. Anders: `git status --porcelain`. Vuile working tree → vraag de gebruiker (zelf committen / stash / afbreken) vóór je wisselt. Kiest hij stash: voer de stash uit, zet `stash_ref` in state en meld expliciet dat jij hem er bij de oplevering aan herinnert — **jij zet de stash nooit zelf terug**.
@@ -101,26 +110,37 @@ Verwerk het verdict:
 - **`CLEAR <type>`** → sla `type`, `title` en `ticket_url` (uit ticket.md) op, status → `planning`, door naar de planfase.
 - **`CLOSED`** → meld het; vraag expliciet of de gebruiker tóch door wil. Ja → lees het oordeel uit `intake-report.md`: staat daar DUIDELIJK + type, behandel als CLEAR; staat daar ONDUIDELIJK, volg de UNCLEAR-flow. Nee → laat status staan en stop.
 - **`ERROR <reden>`** → meld de reden met de concrete fix (auth, verkeerde repo, ticket bestaat niet) en stop. State niet verder wijzigen.
-- **`UNCLEAR`** → twee verplichte stappen, in deze volgorde (zelfde patroon als de checkpoints):
-  1. **Toon éérst als gewone berichttekst**: de sectie "Openstaande vragen" uit `intake-report.md` **integraal** (elke vraag voluit, genummerd), voorafgegaan door de samenvatting uit het rapport zodat de gebruiker de context heeft om te kunnen antwoorden. Niets samenvatten of weglaten — de gebruiker kan alleen beantwoorden wat hij volledig te zien krijgt. Sla deze stap nooit over.
-  2. Stel **daarna pas** per vraag een korte AskUserQuestion die alleen naar het nummer verwijst ("Vraag 1: hoe wil je deze beantwoorden?"), met opties: zelf beantwoorden via "Other", of "Moet naar de klant". Zet nooit de volledige vraagtekst of context in de dialoog — de UI kapt die af.
-
-  Daarna:
-  - Gebruiker beantwoordt (een deel van) de vragen → schrijf de antwoorden naar `WORK_DIR/clarifications.md` (append, met datum en de vraag erbij), status → `new`, en draai de intake opnieuw mét clarifications.
-  - Eén of meer vragen moeten naar de klant → status → `waiting_for_context`, en meld duidelijk: "**De pipeline pauzeert.** Stel de vraag zelf aan de klant (de vragen staan geformuleerd in `intake-report.md`, klaar om door te sturen). Zodra er antwoord is: draai `/ticket-team:work <id>` opnieuw — ik controleer dan de nieuwe comments en ga verder." Stop.
+- **`UNCLEAR`** → volg het toon-dan-vraag-patroon (twee beurten):
+  1. **Beurt 1**: toon de samenvatting uit `intake-report.md` en daarna de sectie "Openstaande vragen" **integraal** (elke vraag voluit, genummerd) — de gebruiker kan alleen beantwoorden wat hij volledig te zien krijgt. Sluit af met: "Beantwoord de vragen die je kunt (noem het nummer erbij), en zeg per overige vraag of die naar de klant moet." Beëindig je beurt.
+  2. **Beurt 2** — verwerk het antwoord:
+     - Gebruiker beantwoordt (een deel van) de vragen → schrijf de antwoorden naar `WORK_DIR/clarifications.md` (append, met datum en de vraag erbij), status → `new`, en draai de intake opnieuw mét clarifications.
+     - Eén of meer vragen moeten naar de klant → status → `waiting_for_context`, en meld duidelijk: "**De pipeline pauzeert.** Stel de vraag zelf aan de klant (de vragen staan geformuleerd in `intake-report.md`, klaar om door te sturen). Zodra er antwoord is: draai `/ticket-team:work <id>` opnieuw — ik controleer dan de nieuwe comments en ga verder." Stop.
 
 ### Fase: planning (status `planning`)
 
-Spawn **ticket-team:planner** met: type; WORK_DIR; inputs `ticket.md`, `intake-report.md`, en indien aanwezig `clarifications.md`. Bij een revisie bovendien: het bestaande `plan.md` (het oude plan) én `plan-feedback.md`, met de expliciete vermelding dat de feedback leidend is en het plan volledig herschreven wordt. De planner werkt vanuit de projectrepo en leest alleen code.
+Spawn **ticket-team:planner** met: type; WORK_DIR; inputs `ticket.md`, `intake-report.md`, en indien aanwezig `clarifications.md`. Bij een **bug** bovendien, indien aanwezig: `diagnosis.md` en `diagnosis-results.md` (met de vermelding dat de laatste `## Ronde`-sectie het nieuwste bewijs is). Bij een revisie bovendien: het bestaande `plan.md` (het oude plan) én `plan-feedback.md`, met de expliciete vermelding dat de feedback leidend is en het plan volledig herschreven wordt. De planner werkt vanuit de projectrepo en leest alleen code.
 
-Bij `PLAN_READY`: status → `plan_ready`, door naar checkpoint 1. Bij `ERROR`: meld de reden en stop.
+- `PLAN_READY` → status → `plan_ready`, door naar checkpoint 1.
+- `NEEDS_EVIDENCE` (alleen bij bugs) → de planner kan de root cause niet hard maken vanuit code en dossier alleen: status → `awaiting_evidence`, door naar de bewijsfase.
+- `ERROR` → meld de reden en stop.
+
+### Fase: bewijs verzamelen (status `awaiting_evidence`) — alleen bugs
+
+De planner heeft in `diagnosis.md` zijn hypotheses opgeschreven, met per hypothese het bewijs dat die bevestigt of weerlegt en exacte read-only commando's die de **gebruiker zelf** uitvoert (serverlogs, productie-data — jij en de agents komen daar nooit; ijzeren regel 6). Dit is een eersteklas handoff, geen improvisatie. Volg het toon-dan-vraag-patroon:
+
+1. **Beurt 1**: toon de hypotheses en de volledige bewijs-checklist uit `diagnosis.md` **integraal** in de chat — elk commando voluit, met erbij waarom het nodig is en wat de uitkomst bewijst. Meld: "**De pipeline pauzeert.** Voer uit wat je kunt en plak de uitkomsten hier terug. Kun of wil je iets niet checken, zeg dat er dan bij — doorgaan op een onbevestigde hypothese kan, maar alleen als bewuste keuze." Beëindig je beurt. (Sessie weg? Hervatten vanaf `awaiting_evidence` toont de checklist gewoon opnieuw.)
+2. **Beurt 2**: append de aangeleverde uitkomsten **letterlijk** (met datum) als `## Ronde N`-sectie aan `WORK_DIR/diagnosis-results.md`. Kiest de gebruiker expliciet om zonder bewijs door te gaan, noteer dat dan ook in die sectie ("geen bewijs beschikbaar; gebruiker kiest bewust voor hypothese <X>"). Status → `planning`, en spawn de planner opnieuw mét `diagnosis.md` + `diagnosis-results.md`.
+
+De planner weegt het bewijs: bevestigd → plan met root cause **BEVESTIGD**; weerlegd → nieuwe hypothese en zo nodig opnieuw `NEEDS_EVIDENCE` (meerdere rondes zijn normaal); bewust zonder bewijs → plan met root cause **HYPOTHESE** en het risico expliciet benoemd.
+
+**Poort naar bouwen:** een bug-plan met root cause HYPOTHESE bereikt de bouwfase alleen als de gebruiker dat bij checkpoint 1 expliciet en geïnformeerd accepteert. Nooit stilzwijgend bouwen (en dus een hele bouw+testronde riskeren) op een onbevestigde aanname.
 
 ### CHECKPOINT 1 — planbeoordeling (status `plan_ready`)
 
-Twee verplichte stappen, in deze volgorde:
+Volg het toon-dan-vraag-patroon (twee beurten):
 
-1. **Toon éérst het volledige plan** als gewone berichttekst in de chat: lees `plan.md` en geef het **integraal** weer — alle secties, niets samenvatten of weglaten. De gebruiker beoordeelt het plan zelf, niet jouw samenvatting ervan. Sla deze stap nooit over.
-2. Stel **daarna pas** de vraag via AskUserQuestion. Houd die kort: "Ga je akkoord met bovenstaand plan voor ticket #<id>?" met opties **Akkoord** / **Aanpassen** (met feedback) / **Stoppen**. Zet nóóit het plan of andere lange inhoud in de vraagtekst of option-beschrijvingen — de terminal-UI kapt die af ("N lines hidden") en dan heeft de gebruiker niets om te beoordelen.
+1. **Beurt 1**: toon het volledige `plan.md` **integraal** als gewone berichttekst — alle secties, niets samenvatten of weglaten. De gebruiker beoordeelt het plan zelf, niet jouw samenvatting ervan. Bij een **bug**: benoem daarbij expliciet de bewijsstatus van de root cause — BEVESTIGD mét het bewijs, of HYPOTHESE, met de waarschuwing dat bouwen op een onbevestigde aanname het risico op een weggegooide bouw+testronde draagt. Sluit af met: "**Ga je akkoord met dit plan voor ticket #<id>?** Antwoord met *akkoord*, *aanpassen* (met je feedback) of *stoppen*." Beëindig je beurt.
+2. **Beurt 2**: verwerk het antwoord.
 
 - **Akkoord** → status → `plan_approved`, door.
 - **Aanpassen** → append de feedback als `## Ronde N`-sectie aan `WORK_DIR/plan-feedback.md`, status → `planning`, terug naar de planfase. Dit mag onbeperkt.
@@ -146,7 +166,7 @@ Branch-guard eerst. Spawn **ticket-team:builder** met: ticket-ID; branchnaam; WO
 - na een gefaalde bouw: "eerdere poging blokkeerde — lees de Blokkade-sectie in build-report.md (bestaat die niet, ga dan af op de commits), ga verder waar het stopte";
 - na checkpoint 2-problemen of een gefaalde testronde: pad naar `test-feedback.md` ("los uitsluitend de punten uit de laatste Ronde-sectie op").
 
-Bij `BUILT`: status → `built`, door naar testen. Bevat `build-report.md` een handover-sectie met werk voor de gebruiker (zie Overige regels), toon die dan nu integraal in de chat. Bij `FAILED`: status → `build_failed`; meldt het verdict "verkeerde branch", herstel dat dan zelf via de branch-guard en spawn direct opnieuw; anders: toon de blokkade uit het verslag en vraag: opnieuw proberen / zelf ingrijpen / stoppen.
+Bij `BUILT`: status → `built`, door naar testen. Bevat `build-report.md` een handover-sectie met werk voor de gebruiker (zie Overige regels), toon die dan nu integraal in de chat. Bij `FAILED`: status → `build_failed`; meldt het verdict "verkeerde branch", herstel dat dan zelf via de branch-guard en spawn direct opnieuw; anders: toon-dan-vraag — toon de blokkade uit het verslag integraal, sluit af met de keuze *opnieuw proberen* / *zelf ingrijpen* / *stoppen* en beëindig je beurt.
 
 ### Fase: testen (status `built`)
 
@@ -179,14 +199,14 @@ Besluit je parallel te gaan: **meld het vooraf transparant aan de gebruiker** ("
 
 Nooit parallel: het allereerste browsercontact met een shop (één tester solo bouwt eerst test-instructions.md op), hertesten na feedback, en de regressie-modus in `review_fixing` — dat is gericht klein werk voor één tester.
 
-Bij `PASSED`: status → `tested`, door naar checkpoint 2. Bij `FAILED`: verhoog `test_rounds`. Is `test_rounds` ≤ 3: toon de gefaalde punten, append ze als `## Ronde N` aan `test-feedback.md`, status → `building` (fixronde) — meld dit en ga automatisch door. Is `test_rounds` > 3: escaleer — toon wat er telkens faalt en vraag: doorgaan met nóg een ronde / zelf ingrijpen / stoppen.
+Bij `PASSED`: status → `tested`, door naar checkpoint 2. Bij `FAILED`: verhoog `test_rounds`. Is `test_rounds` ≤ 3: toon de gefaalde punten, append ze als `## Ronde N` aan `test-feedback.md`, status → `building` (fixronde) — meld dit en ga automatisch door. Is `test_rounds` > 3: escaleer — toon-dan-vraag: toon integraal wat er telkens faalt, sluit af met de keuze *nóg een ronde* / *zelf ingrijpen* / *stoppen* en beëindig je beurt.
 
 ### CHECKPOINT 2 — handmatige test (status `tested`)
 
-Twee verplichte stappen, in deze volgorde:
+Volg het toon-dan-vraag-patroon (twee beurten):
 
-1. **Toon éérst als gewone berichttekst**: de volledige **handmatige checklist** uit `test-report.md` (elke stap voluit) én de verhouding automatisch GESLAAGD vs. HANDMATIG, zodat de gebruiker weet hoeveel er écht geverifieerd is. Niets samenvatten, niet in de vraag-dialoog stoppen.
-2. Vraag **daarna pas** via AskUserQuestion (korte vraagtekst) de gebruiker zelf te klikken/testen: **Werkt, ga door** / **Problemen gevonden** (met beschrijving) / **Plan klopt niet** (met toelichting) / **Stoppen**.
+1. **Beurt 1**: toon de volledige **handmatige checklist** uit `test-report.md` (elke stap voluit) én de verhouding automatisch GESLAAGD vs. HANDMATIG, zodat de gebruiker weet hoeveel er écht geverifieerd is. Sluit af met: "Klik/test dit zelf na en antwoord met: *werkt* (ga door), *problemen* (met beschrijving), *plan klopt niet* (met toelichting) of *stoppen*." Beëindig je beurt.
+2. **Beurt 2**: verwerk het antwoord.
 
 - **Werkt** → status → `manual_ok`, door naar review.
 - **Problemen** → append de bevindingen als `## Ronde N` aan `test-feedback.md`, status → `building`, terug naar de bouwfase.
@@ -197,8 +217,8 @@ Twee verplichte stappen, in deze volgorde:
 
 Branch-guard eerst. Spawn **ticket-team:reviewer** met: ticket-ID; branch + base branch; WORK_DIR; inputs `plan.md`, `build-report.md`, `test-report.md` en `${CLAUDE_PLUGIN_ROOT}/criteria/code-standards.md`; output `review-report.md`.
 
-- `APPROVED` → status → `ready_for_delivery`, door naar oplevering. ADVIES-punten kort benoemen.
-- `CHANGES_NEEDED` → verhoog `review_rounds`. Is `review_rounds` ≤ 2: status → `review_fixing` en volg de fixronde hieronder. Is `review_rounds` > 2: escaleer — toon de openstaande BLOKKEREND-punten en vraag: accepteren zoals het is (→ `ready_for_delivery`) / zelf fixen (stop) / nóg een ronde forceren.
+- `APPROVED` → status → `ready_for_delivery`, door naar oplevering. **ADVIES-punten verdwijnen nooit stilletjes in het rapport**: ze gaan mee naar de oplevering, waar de gebruiker ze integraal te zien krijgt en zelf kiest wat ermee gebeurt (zie stap 3 daar).
+- `CHANGES_NEEDED` → verhoog `review_rounds`. Is `review_rounds` ≤ 2: status → `review_fixing` en volg de fixronde hieronder. Is `review_rounds` > 2: escaleer — toon-dan-vraag: toon de openstaande BLOKKEREND-punten integraal, sluit af met de keuze *accepteren zoals het is* (→ `ready_for_delivery`) / *zelf fixen* (stop) / *nóg een ronde forceren* en beëindig je beurt.
 
 ### Fase: review-fixronde (status `review_fixing`)
 
@@ -214,12 +234,25 @@ Branch-guard eerst. Dan:
 
 1. **Verscheck**: `git fetch origin` en check of `origin/<base_branch>` nieuwe commits heeft die conflicteren (`git merge-base` + `git log <branch>..origin/<base>` als indicatie). Bij mogelijke conflicten: meld het en vraag of de gebruiker eerst zelf wil rebasen of gewoon wil opleveren (de MR toont conflicten dan zelf).
 2. Stel `WORK_DIR/mr-description.md` op: **wat er gedaan is** (samengevat uit `build-report.md`, in mensentaal met de technische kern), en onderaan de sluitregel. Let op: de MR landt in de werk-repo, maar het ticket kan in een ánder project leven. Wijkt `ticket_project` af van het repo-projectpad → gebruik de **cross-project-referentie** `Closes <ticket_project>#<id>` (bv. `Closes momabeauty/sudac#334`), anders het gewone `Closes #<id>`. Zo sluit je het juiste ticket. Pas hierop — en op de test-comment in stap 4 — de schrijfstijlgids toe: `${CLAUDE_PLUGIN_ROOT}/criteria/writing-style.md` (concept schrijven, AI-patronen eruit, dan pas definitief).
-3. Toon de gebruiker de MR-titel (`Draft: <tickettitel> (#<id>)`) en de beschrijving; vraag bevestiging (aanpassen mag).
+3. Verzamel de **open ADVIES-punten** uit `review-report.md` (alle rondes; punten die inmiddels gefixt zijn tellen niet). Volg dan het toon-dan-vraag-patroon — **Beurt 1**: toon de MR-titel (`Draft: <tickettitel> (#<id>)`), de volledige beschrijving én de open ADVIES-punten **integraal** (elk punt voluit — een collega valt hier anders ná oplevering alsnog over). Sluit af met: "Antwoord met *opleveren* (advies-punten gaan als niet-blokkerende aandachtspunten mee in de MR-comment), *advies meenemen* (welke punten eerst nog fixen vóór de MR) of *aanpassen* (van titel/beschrijving)." Beëindig je beurt.
+   - **Advies meenemen** → behandel de gekozen punten als tweak: volg de tweak-fase (status → `tweaking`) en keer daarna hier terug.
 4. Na bevestiging — en check éérst met `glab mr list --source-branch <branch>` of er al een MR bestaat (van een eerdere, halverwege gestrande oplevering); zo ja, sla het aanmaken over en gebruik die:
    - `git push -u origin <branch>`
    - `glab mr create --draft --source-branch <branch> --target-branch <base_branch> --title "Draft: <tickettitel> (#<id>)" --description-file WORK_DIR/mr-description.md` (nooit de beschrijving via `"$(cat ...)"` inline — quotes breken het commando)
-   - Comment op de MR met de testinstructies: `glab mr note <mr-nummer-of-branch> -m "<hoe te testen (uit test-report.md, incl. de handmatige checklist) + vervolgstappen indien van toepassing>"`
+   - Comment op de MR met de testinstructies: `glab mr note <mr-nummer-of-branch> -m "<hoe te testen (uit test-report.md, incl. de handmatige checklist) + vervolgstappen indien van toepassing>"`. Zijn er ADVIES-punten die niet zijn meegenomen: neem ze in deze comment op onder een kopje "Aandachtspunten uit de review (niet-blokkerend)" — zo ziet de menselijke reviewer ze mét de MR in plaats van erover te struikelen.
 5. Sla `mr_url` op, status → `delivered`. Meld de MR-URL en dat de MR als **draft** klaarstaat voor eigen eindcontrole. Staat `stash_ref` gevuld: herinner de gebruiker expliciet aan zijn stash.
+
+### Fase: kleine wijziging na goedkeuring (status `tweaking`)
+
+Voor kleine verzoeken die binnenkomen ná de review-goedkeuring — bij status `ready_for_delivery` of `delivered` ("voeg nog even X toe", "ruim Y op"), of ADVIES-punten die de gebruiker bij de oplevering alsnog wil meenemen. Geen volledige test/review-machinerie, maar een schoon, kort pad:
+
+0. **Weeg eerst of het echt een tweak is**: klein, afgebakend, en het raakt de eerder geteste en goedgekeurde flows niet wezenlijk. Groter of twijfel? Zeg dat eerlijk en volg de gewone route (append het verzoek aan `test-feedback.md`, status → `building` — volledige machinerie, inclusief hertest en review).
+1. De terugkeer-status leid je af uit de state: `mr_url` gevuld → `delivered`, anders → `ready_for_delivery`. Zet status → `tweaking` met een history-regel die het verzoek samenvat. Branch-guard.
+2. Spawn de **builder** met uitsluitend het tweak-verzoek als opdracht: "post-approval tweak — voer alléén dit uit, geen andere wijzigingen; `plan.md` is context, geen opdracht". Bij `FAILED`: zelfde afhandeling als in de bouwfase.
+3. **Snelle check** in plaats van de volle testfase: raakt de wijziging gedrag dat eerder automatisch getest is → één tester in regressie-modus (alleen de eerder GESLAAGDE checks die dit gedrag raken). Puur opruimwerk, tekst of comments → geen tester; het bouwverslag volstaat. Faalt de regressiecheck → de tweak brak iets: laat de builder het herstellen (append aan `test-feedback.md`, blijf in `tweaking`).
+4. Was er al een MR: `git push` naar de bestaande branch — de MR werkt automatisch bij. Nog geen MR: de commits liften mee met de oplevering.
+5. Toon-dan-vraag — **Beurt 1**: toon kort wat er gewijzigd is (uit het bouwverslag) en sluit af met: "**Verdient deze wijziging een herreview?** Antwoord met *ja* (de reviewer kijkt alleen naar de nieuwe commits) of *nee*." Beëindig je beurt. Bij *ja*: spawn de reviewer met scope "alleen de commits sinds de vorige goedkeuring"; BLOKKEREND-punten → behandel als review-fixronde. Bij *nee*: klaar.
+6. Status → terugkeer-status. Kwam de tweak uit de oplevering-stap 3 (advies meenemen): ga daar verder. Bij `delivered`: meld expliciet dat de bestaande MR is bijgewerkt.
 
 ## Overige regels
 
@@ -228,6 +261,6 @@ Branch-guard eerst. Dan:
 - Loopt een agent stuk zonder bruikbaar VERDICT: meld het eerlijk, laat de status staan (hervatbaar) en vraag hoe de gebruiker verder wil.
 - Reageert de gebruiker bij een checkpoint met iets anders dan een keuze (bv. "ik zie geen plan", een vraag, een opmerking): **negeer dat nooit en stel de vraag niet blind opnieuw**. Los eerst op wat hij aankaart (toon bv. alsnog het volledige plan) en stel de checkpoint-vraag daarna opnieuw.
 - **Handover-werk hoort in de chat**: bevat een agent-rapport werk dat de gebruiker zelf moet uitvoeren (commando's, queries, handmatige stappen buiten checkpoint 2 — agents documenteren dit als zij iets niet zelf mogen of kunnen), toon die sectie dan **integraal als gewone berichttekst** op het eerste moment dat de gebruiker ermee aan de slag kan — meestal direct na de fase die hem opleverde. Verwijs nooit alleen naar het rapportbestand: de gebruiker hoort geen bestand te hoeven openen om te zien wat er van hem gevraagd wordt. Het bestand blijft naslag.
-- **IJzeren wet bij élke AskUserQuestion**: alles waar de vraag naar verwijst (plan, vragen, checklist, MR-beschrijving, blokkade, escalatie-punten) staat **eerst integraal als gewone berichttekst in de chat, in dezelfde beurt** — daarna pas de korte vraag. De gebruiker kan niet akkoord gaan met of antwoorden op iets dat hij niet volledig ziet. Nooit lange inhoud in de vraagtekst of option-beschrijvingen stoppen: de terminal-UI kapt die af ("N lines hidden") en dan heeft de gebruiker niets om te beoordelen.
+- **IJzeren wet bij élke beoordelingsvraag**: volg het toon-dan-vraag-patroon in **twee beurten** (zie de sectie bovenaan). De gebruiker kan niet akkoord gaan met iets dat hij niet volledig ziet, en een tool-call (waaronder AskUserQuestion) ná lange inhoud in dezelfde beurt verbergt die inhoud. Dus: inhoud integraal tonen, beurt beëindigen, antwoord in vrije tekst verwerken.
 - **Alle tekst die op GitLab belandt of voor doorsturen aan een klant bedoeld is** (MR-beschrijving, MR-comment, concept-vragen, concept-tickets) volgt de schrijfstijlgids `${CLAUDE_PLUGIN_ROOT}/criteria/writing-style.md`. Geef agents die zulke tekst schrijven (intake, researcher) dat pad mee als input. Interne artifacts en chat-output vallen hier niet onder.
 - Communiceer in het Nederlands, kort en concreet: wat is er gebeurd, wat gebeurt er nu, wat wordt er van de gebruiker verwacht.

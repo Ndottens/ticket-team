@@ -6,6 +6,7 @@ Claude Code plugin die GitLab-tickets oppakt met een team van agents die elk all
 - Alle voortgang staat **buiten de projectrepo**, in `~/.claude/ticket-work/<ticket-project-key>/<ticket-id>/` (gesleuteld aan het GitLab-project waar het ticket leeft) — hervatten kan dagen later in een verse sessie.
 - Bij een onduidelijk ticket stopt de pipeline met gerichte vragen; moet de klant antwoorden, dan pauzeert hij (`waiting_for_context`) tot jij hem opnieuw start.
 - De intake herkent vier tickettypes: **bug**, **feature**, **change** en **research**. Research-tickets volgen een eigen pad: onderzoeksplan (jij keurt goed) → onderzoeksrapport + advies voor een vervolgticket — géén branch of MR.
+- **Bugs krijgen een diagnose vóór het plan.** De planner maakt expliciet onderscheid tussen een *bevestigde* root cause (met bewijs) en een *hypothese*. Kan hij de oorzaak niet hard maken vanuit code en dossier, dan pauzeert de pipeline (`awaiting_evidence`) met een read-only bewijs-checklist die jij zelf op de server draait en terugplakt — er wordt nooit gebouwd op een onbevestigde aanname, tenzij jij daar expliciet voor kiest.
 
 ## Installatie (globaal, eenmalig)
 
@@ -41,11 +42,15 @@ Geef bij een **nieuw** ticket altijd de volledige issue-URL — dan staat ondubb
 
 **Store met een eigen GitLab-project.** Sommige codebases bedienen meerdere webshops die elk hun eigen GitLab-project voor tickets hebben (bv. de `sudac`-store binnen `momabeauty/magento2`). Sta je in zo'n repo en pak je een ticket uit dat aparte project op, dan vraagt de preflight één keer of dat ticket in dít project thuishoort. Zeg je ja, dan onthoudt hij dat in `~/.claude/ticket-work/repo-map.json` en vraagt het daarna nooit meer — je maakt dat bestand dus nooit zelf aan. Heeft de applicatie juist een eigen losse repo (bv. `carnavalskleding/carnavalskleding-statusapplicatie` naast `carnavalskleding/magento2`), dan zeg je nee en wissel je naar die checkout. Het dossier hangt altijd aan het **ticket-project**, niet aan de repo, dus tickets met hetzelfde nummer uit verschillende projecten botsen nooit.
 
-Checkpoints waar jij aan zet bent:
-1. **Plan-goedkeuring** — akkoord, aanpassen (met feedback, onbeperkt) of stoppen.
-2. **Handmatige test** — de tester levert een checklist met precies de punten die niet automatisch te testen waren (je ziet ook de verhouding automatisch geverifieerd vs. handmatig). Blijkt hier het plán fout in plaats van de bouw, dan kun je direct terug naar de planner.
+Checkpoints waar jij aan zet bent (steeds in twee beurten: eerst de volledige inhoud in de chat, dan pas de vraag — je antwoordt gewoon in vrije tekst):
+1. **Bewijs-checklist** (alleen bugs zonder bevestigde root cause) — jij draait de read-only commando's en plakt de uitkomsten terug.
+2. **Plan-goedkeuring** — akkoord, aanpassen (met feedback, onbeperkt) of stoppen. Bij bugs zie je expliciet of de root cause bevestigd is of een hypothese.
+3. **Handmatige test** — de tester levert een checklist met precies de punten die niet automatisch te testen waren (je ziet ook de verhouding automatisch geverifieerd vs. handmatig). Blijkt hier het plán fout in plaats van de bouw, dan kun je direct terug naar de planner.
+4. **Oplevering** — je ziet de MR-beschrijving én de niet-blokkerende ADVIES-punten van de reviewer: alsnog meenemen, of opleveren met die punten als aandachtspunten in de MR-comment (zo struikelt een collega er niet ná oplevering over).
 
 Vangrails: de test-fix-loop stopt na 3 rondes en de review-fix-loop na 2 — daarna beslis jij. Na review-fixes draait altijd een regressie-herteest (jouw goedgekeurde gedrag mag niet meer stiekem veranderen). De oplevering is altijd een **draft-MR** met een `Closes`-regel in de beschrijving (cross-project — bv. `Closes momabeauty/sudac#334` — als het ticket in een ander project dan de repo leeft) en een comment met testinstructies.
+
+**Nog een kleine wijziging ná goedkeuring of oplevering?** Vraag het gewoon: de tweak-fase bouwt alleen dát, doet een snelle regressiecheck in plaats van de volle testronde, pusht naar de bestaande MR en vraagt jou of het een herreview verdient. Grote wijzigingen gaan alsnog door de volledige machinerie.
 
 Testen gaat automatisch: de pipeline detecteert de test-URL via `magebox list`, start de omgeving zo nodig (`magebox start`), leidt de admin-URL af via `bin/magento info:adminuri` en maakt lokaal een admin-testaccount aan als dat er nog niet is. De plugin levert een **eigen headless browser** mee (aparte Playwright-server — je ziet dus geen venster verschijnen) en de tester bouwt per project een `test-instructions.md` op (inlogflow, testaccounts, valkuilen) — één keer uitvogelen, elk volgend ticket profiteert. Bij meerdere onafhankelijke scenario's draaien er **parallelle testers** (browserwerk bij één tester, phpunit/CLI-scenario's parallel ernaast).
 
