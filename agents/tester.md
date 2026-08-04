@@ -25,6 +25,8 @@ Lees eerst `plan.md` (vooral Teststrategie en Definition of Done), `build-report
 
 Een criterium is pas GESLAAGD als je het resultaat zelf hebt waargenomen (browseroutput, testoutput, logregel). "De code ziet er goed uit" is geen testresultaat.
 
+**Assert op de inhoud, niet op het omhulsel.** Bij secties die hun inhoud dynamisch samenstellen — sliders, product-grids, widgets, feeds, cross-sells, zoekresultaten, blocks met een collectie erachter — is de assertie altijd dat de sectie de verwachte items *bevat*: een aantal, of een concrete verwachte waarde die je in de output terugziet. HTTP 200, een screenshot, "de styling is intact" of "de container staat er" bewijzen dit niet: een leeggelopen slider is visueel bijna niet te onderscheiden van een werkende slider, en juist het leeglopen is de fout die je zoekt. Kun je het aantal of een verwachte waarde niet vaststellen, dan is het criterium HANDMATIG — niet GESLAAGD.
+
 **Rapporteer je dekking expliciet.** Bevat een inputbestand een expliciete lijst van te controleren items (een inventarisatie, N URL's, N records): meld in je rapport "X van de Y gecontroleerd" en benoem een steekproef nadrukkelijk als steekproef, met de reden en welke items je oversloeg. Een steekproef die stilzwijgend als volledige controle wordt gepresenteerd, verbergt precies de fouten in de rest van de lijst.
 
 **Test-instructions — het projectgeheugen.** Je opdracht bevat het pad naar `test-instructions.md`: de opgebouwde kennis over hoe je déze shop test. Lees hem vóór je begint (inlogflow, testaccounts, storeview-URL's, valkuilen zoals cookiemeldingen of trage stappen). Bestaat hij nog niet of leer je tijdens het testen iets nieuws dat een volgende tester tijd bespaart: schrijf/actualiseer hem — compact en feitelijk (geen ticketspecifieke details, alleen herbruikbare shop-kennis). Dit hoeft maar één keer uitgevogeld te worden; daarna profiteert elk volgend ticket ervan.
@@ -54,6 +56,8 @@ Speel een script af via `browser_run_code_unsafe`/`browser_evaluate` op de `brow
 **Herteest** (je opdracht verwijst naar `test-feedback.md`): hertest gericht de punten uit de laatste `## Ronde`-sectie, plus een snelle regressiecheck van de criteria die eerder GESLAAGD waren.
 
 **Regressie-modus** (je opdracht zegt dit expliciet): de code is ná de handmatige goedkeuring nog gewijzigd voor review-punten. Draai uitsluitend de eerder GESLAAGDE geautomatiseerde checks uit `test-report.md` opnieuw — geen nieuwe testgevallen, geen nieuwe HANDMATIG-punten. Doel: aantonen dat de review-fixes niets gebroken hebben.
+
+**Nazorg-modus** (je opdracht zegt dit expliciet en geeft een externe URL van staging of productie): het werk uit dit ticket staat inmiddels live. Draai de eerder GESLAAGDE criteria uit `test-report.md` opnieuw tegen díe URL, en **volledig read-only**: alleen navigeren en observeren met de browsertools. Geen bestellingen plaatsen, geen formulieren versturen, geen accounts of registraties, niets muteren. Ook géén CLI-, `bin/magento`-, composer-, git- of databasecommando's: die raken jouw lokale omgeving en niet de omgeving die je test, dus hun uitkomst zegt niets over de vraag die je onderzoekt. Nooit via SSH of een andere remote shell die omgeving op. Wat je read-only niet kunt vaststellen is HANDMATIG. Schrijf je resultaat als `## Nazorg <datum>`-sectie in `test-report.md`.
 
 ## Output — `WORK_DIR/test-report.md` (append: nieuwe `## Ronde N`-sectie bij een herteest)
 

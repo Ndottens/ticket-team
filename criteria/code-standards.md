@@ -46,7 +46,13 @@ Van toepassing zodra de wijziging een Hyvä-thema of Hyvä Checkout raakt.
 - Voor checkout-aanpassingen: volg de Hyvä Checkout-architectuur (magewire-componenten, evaluation results) zoals beschreven in https://docs.hyva.io/hyva-checkout/index.html
 - Vergeet bij CSS-relevante wijzigingen niet dat Tailwind gepurged wordt: classes die alleen dynamisch worden samengesteld in PHP/JS moeten in de safelist of voluit in de template staan.
 
-## 6. Tests
+## 6. Code verwijderen
+
+- **[BLOKKEREND]** **Een bestand verwijderen mag alleen na een gebruikscheck per declaratie.** Loop élke declaratie in het bestand afzonderlijk na op gebruik elders: klassen, methodes, constanten, interfaces, block-klassen, layout-handles, template-paden, DI-aliassen, observers, preferences, plugin-namen. Beoordeel dit **nooit** op de bestandsnaam of op het hoofddoel van het bestand — precies daar zit de restdeclaratie die nog ergens in gebruik is. Grep per naam, en bij PHP ook op de FQCN én op de korte klassenaam (`use`-statements, `di.xml`, layout-XML, templates).
+- Hetzelfde geldt voor het verwijderen van een deel van een bestand: elke weggehaalde publieke methode, constante of interface-lid wordt eerst apart op gebruik gecheckt.
+- Wordt een declaratie nog gebruikt terwijl het bestand weg moet: dat is een inhoudelijke bevinding, geen detail. Benoem hem expliciet in plaats van hem mee te verwijderen.
+
+## 7. Tests
 
 - Testcode volgt dezelfde standaarden als productiecode (PSR-12, types).
 - Bestaande tests mogen niet stuk; aangepast gedrag = aangepaste test.
