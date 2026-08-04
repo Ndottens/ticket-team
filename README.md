@@ -6,6 +6,7 @@ Claude Code plugin die GitLab-tickets oppakt met een team van agents die elk all
 - Alle voortgang staat **buiten de projectrepo**, in `~/.claude/ticket-work/<ticket-project-key>/<ticket-id>/` (gesleuteld aan het GitLab-project waar het ticket leeft) — hervatten kan dagen later in een verse sessie.
 - Bij een onduidelijk ticket stopt de pipeline met gerichte vragen; moet de klant antwoorden, dan pauzeert hij (`waiting_for_context`) tot jij hem opnieuw start.
 - De intake herkent vier tickettypes: **bug**, **feature**, **change** en **research**. Research-tickets volgen een eigen pad: onderzoeksplan (jij keurt goed) → onderzoeksrapport + advies voor een vervolgticket — géén branch of MR.
+- **Elke afgeronde run eindigt met een procesretrospective**: geen samenvatting van het ticket, maar wat er structureel beter kan aan de plugin zelf — en alleen wat losstaat van dit ticket en dit project.
 - **Bugs krijgen een diagnose vóór het plan.** De planner maakt expliciet onderscheid tussen een *bevestigde* root cause (met bewijs) en een *hypothese*. Kan hij de oorzaak niet hard maken vanuit code en dossier, dan pauzeert de pipeline (`awaiting_evidence`) met een read-only bewijs-checklist die jij zelf op de server draait en terugplakt — er wordt nooit gebouwd op een onbevestigde aanname, tenzij jij daar expliciet voor kiest.
 
 ## Installatie (globaal, eenmalig)
@@ -53,6 +54,19 @@ Vangrails: de test-fix-loop stopt na 3 rondes en de review-fix-loop na 2 — daa
 **Nog een kleine wijziging ná goedkeuring of oplevering?** Vraag het gewoon: de tweak-fase bouwt alleen dát, doet een snelle regressiecheck in plaats van de volle testronde, pusht naar de bestaande MR en vraagt jou of het een herreview verdient. Grote wijzigingen gaan alsnog door de volledige machinerie.
 
 Testen gaat automatisch: de pipeline detecteert de test-URL via `magebox list`, start de omgeving zo nodig (`magebox start`), leidt de admin-URL af via `bin/magento info:adminuri` en maakt lokaal een admin-testaccount aan als dat er nog niet is. De plugin levert een **eigen headless browser** mee (aparte Playwright-server — je ziet dus geen venster verschijnen) en de tester bouwt per project een `test-instructions.md` op (inlogflow, testaccounts, valkuilen) — één keer uitvogelen, elk volgend ticket profiteert. Bij meerdere onafhankelijke scenario's draaien er **parallelle testers** (browserwerk bij één tester, phpunit/CLI-scenario's parallel ernaast).
+
+## Procesretrospective
+
+Aan het eind van elke run — na de draft-MR of na een afgerond onderzoek — kijkt de orchestrator terug op het *proces*. Niet op de code: op de plekken waar de pipeline schuurde. Extra planrondes, review-punten die een standaard had moeten afdekken, handmatige checks die automatisch konden, een checkpoint waar jij moest bijsturen.
+
+De filter is streng, want elke run zit vol kennis die alleen over dít ticket of dít project gaat. Een leerpunt haalt de retro alleen als het (1) bij een willekeurig ander ticket in een ander project net zo goed zou spelen, (2) op te lossen is in een plugin-bestand (`skills/`, `agents/`, `criteria/`) en niet in klantcode of shop-kennis, en (3) concreet genoeg is om te benoemen welk bestand hoe zou moeten veranderen. Shop-specifieke kennis gaat naar `test-instructions.md`, codewerk naar een ticket. Liep een run soepel, dan is "geen leerpunten" het antwoord — er wordt niets bij verzonnen.
+
+Je krijgt de leerpunten integraal in de chat, en ze staan op twee plekken:
+
+- `~/.claude/ticket-work/<project-key>/<ticket-id>/process-retrospective.md` — per ticket, inclusief de observaties die bewust zijn afgevallen en waarom.
+- `~/.claude/ticket-work/process-learnings.md` — één doorlopend logboek over alle projecten en tickets, zodat je bij het bijwerken van de plugin niet per werkmap hoeft te zoeken. `/ticket-team:status` meldt hoeveel leerpunten erin staan.
+
+**De plugin wordt nooit automatisch aangepast.** De retro levert voorstellen; jij bepaalt wat je overneemt en verwerkt dat zelf in de plugin (en streept zelf af in het logboek).
 
 ## Het team
 

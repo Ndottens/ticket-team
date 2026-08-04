@@ -30,7 +30,8 @@ Geef een overzicht van de lopende pipeline-tickets uit `~/.claude/ticket-work/`.
    - `build_failed` → "bouw geblokkeerd — zie build-report.md"
    - `delivered` → toon de MR-URL; `research_done` → verwijs naar research-report.md
 
-   Vermeld extra signalen uit state.json waar relevant: `stash_ref` gevuld → "⚠ er staat nog een stash van jou klaar in deze repo"; `review_rounds` of `test_rounds` > 0 → aantal fix-rondes tonen.
+   Vermeld extra signalen uit state.json waar relevant: `stash_ref` gevuld → "⚠ er staat nog een stash van jou klaar in deze repo"; `review_rounds` of `test_rounds` > 0 → aantal fix-rondes tonen; terminale status met `retrospective_done` op `false` of ontbrekend → "procesretrospective staat nog open — `/ticket-team:work <id>` maakt hem af".
 5. Bestaat `~/.claude/ticket-work/` niet of is hij leeg: meld dat er nog geen tickets zijn opgepakt en dat `/ticket-team:work <ticket>` de pipeline start.
+6. Bestaat `~/.claude/ticket-work/process-learnings.md`, meld dan onderaan hoeveel leerpunt-blokken (`## `-koppen) erin staan en waar het bestand staat — dat is het logboek met procesverbeteringen die nog in de plugin verwerkt kunnen worden.
 
 Houd het compact: dit is een leesoverzicht, start zelf géén agents en wijzig géén state.

@@ -80,6 +80,7 @@ Lees `WORK_DIR/state.json`.
   "review_rounds": 0,
   "test_rounds": 0,
   "mr_url": null,
+  "retrospective_done": false,
   "updated_at": "<ISO-datum>",
   "history": [ { "at": "<ISO>", "event": "created" } ]
 }
@@ -87,7 +88,7 @@ Lees `WORK_DIR/state.json`.
 
 Statussen: `new`, `waiting_for_context`, `planning`, `awaiting_evidence`, `plan_ready`, `plan_approved`, `building`, `build_failed`, `built`, `tested`, `manual_ok`, `review_fixing`, `ready_for_delivery`, `tweaking`, `delivered`, `research_done`.
 
-Terminale statussen: bij `delivered` → meld de MR-URL; bij `research_done` → wijs op `research-report.md`. Vraagt de gebruiker bij `delivered` om een **kleine wijziging** aan het opgeleverde werk (een toevoeging, een opruiming) → niet opnieuw beginnen, maar de tweak-fase volgen (zie daar). Wil hij écht opnieuw beginnen: hernoem WORK_DIR naar `<id>-archive-<YYYY-MM-DD>`, wijs erop dat de oude branch en eventuele MR op GitLab blijven bestaan (nieuwe run krijgt een `-2`-branchnaam), en start vers.
+Terminale statussen: bij `delivered` → meld de MR-URL; bij `research_done` → wijs op `research-report.md`. Staat `retrospective_done` op `false` (of ontbreekt het veld — oud dossier), doe dan éérst de retrospective-fase en geef die melding in hetzelfde bericht. Vraagt de gebruiker bij `delivered` om een **kleine wijziging** aan het opgeleverde werk (een toevoeging, een opruiming) → niet opnieuw beginnen, maar de tweak-fase volgen (zie daar). Wil hij écht opnieuw beginnen: hernoem WORK_DIR naar `<id>-archive-<YYYY-MM-DD>`, wijs erop dat de oude branch en eventuele MR op GitLab blijven bestaan (nieuwe run krijgt een `-2`-branchnaam), en start vers.
 
 ## Branch-guard (verplicht bij elke fase vanaf `building`)
 
@@ -149,7 +150,7 @@ Volg het toon-dan-vraag-patroon (twee beurten):
 
 ### Fase: routekeuze (status `plan_approved`)
 
-- Type `research` → **researchpad**: spawn **ticket-team:researcher** met WORK_DIR, inputs `plan.md` + `ticket.md` + de schrijfstijlgids `${CLAUDE_PLUGIN_ROOT}/criteria/writing-style.md`, output `research-report.md`. Bij `RESEARCH_DONE`: status → `research_done`, toon "Antwoord in het kort" + eventueel advies-vervolgticket, klaar. Bij `ERROR`: meld en stop.
+- Type `research` → **researchpad**: spawn **ticket-team:researcher** met WORK_DIR, inputs `plan.md` + `ticket.md` + de schrijfstijlgids `${CLAUDE_PLUGIN_ROOT}/criteria/writing-style.md`, output `research-report.md`. Bij `RESEARCH_DONE`: status → `research_done` en door naar de retrospective-fase — die sluit af met "Antwoord in het kort", het eventuele advies-vervolgticket én de proces-leerpunten in één bericht. Bij `ERROR`: meld en stop.
 - Type `bug`/`feature`/`change` → **bouwpad**: eerst de branch.
 
 **Branch aanmaken (eenmalig):**
@@ -245,7 +246,7 @@ Branch-guard eerst. Dan:
    - `glab mr create --draft --source-branch <branch> --target-branch <base_branch> --title "Draft: <tickettitel> (#<id>)" --description "Beschrijving volgt." --yes` — bewust een korte placeholder-beschrijving. Pak het MR-iid uit de URL in de output.
    - Zet direct daarna de echte beschrijving erop: `glab api projects/<repo-pad-url-encoded>/merge_requests/<iid> -X PUT -F description=@WORK_DIR/mr-description.md` (repo-pad URL-encoden: `/` → `%2F`; de `@bestand`-syntax leest de inhoud uit het bestand, dus geen quote-problemen).
    - Comment op de MR met de testinstructies: schrijf die eerst naar `WORK_DIR/mr-test-comment.md` — hoe te testen (uit `test-report.md`, incl. de handmatige checklist) + vervolgstappen indien van toepassing — en plaats hem met `glab api projects/<repo-pad-url-encoded>/merge_requests/<iid>/notes -F body=@WORK_DIR/mr-test-comment.md` (`glab mr note -m` is deprecated en breekt op lange teksten). Zijn er ADVIES-punten die niet zijn meegenomen: neem ze in deze comment op onder een kopje "Aandachtspunten uit de review (niet-blokkerend)" — zo ziet de menselijke reviewer ze mét de MR in plaats van erover te struikelen.
-5. Sla `mr_url` op, status → `delivered`. Meld de MR-URL en dat de MR als **draft** klaarstaat voor eigen eindcontrole. Staat `stash_ref` gevuld: herinner de gebruiker expliciet aan zijn stash.
+5. Sla `mr_url` op, status → `delivered`. Ga daarna door naar de retrospective-fase: die sluit de run af met één bericht waarin de MR-URL staat (als **draft**, klaar voor eigen eindcontrole), de stash-herinnering als `stash_ref` gevuld is, én de proces-leerpunten.
 
 ### Fase: kleine wijziging na goedkeuring (status `tweaking`)
 
@@ -257,7 +258,53 @@ Voor kleine verzoeken die binnenkomen ná de review-goedkeuring — bij status `
 3. **Snelle check** in plaats van de volle testfase: raakt de wijziging gedrag dat eerder automatisch getest is → één tester in regressie-modus (alleen de eerder GESLAAGDE checks die dit gedrag raken). Puur opruimwerk, tekst of comments → geen tester; het bouwverslag volstaat. Faalt de regressiecheck → de tweak brak iets: laat de builder het herstellen (append aan `test-feedback.md`, blijf in `tweaking`).
 4. Was er al een MR: `git push` naar de bestaande branch — de MR werkt automatisch bij. Nog geen MR: de commits liften mee met de oplevering.
 5. Toon-dan-vraag — **Beurt 1**: toon kort wat er gewijzigd is (uit het bouwverslag) en sluit af met: "**Verdient deze wijziging een herreview?** Antwoord met *ja* (de reviewer kijkt alleen naar de nieuwe commits) of *nee*." Beëindig je beurt. Bij *ja*: spawn de reviewer met scope "alleen de commits sinds de vorige goedkeuring"; BLOKKEREND-punten → behandel als review-fixronde. Bij *nee*: klaar.
-6. Status → terugkeer-status. Kwam de tweak uit de oplevering-stap 3 (advies meenemen): ga daar verder. Bij `delivered`: meld expliciet dat de bestaande MR is bijgewerkt.
+6. Status → terugkeer-status. Kwam de tweak uit de oplevering-stap 3 (advies meenemen): ga daar verder. Bij `delivered`: meld expliciet dat de bestaande MR is bijgewerkt. Leverde de tweak een proces-leerpunt op (bv. iets dat de review of test had moeten opvangen), append dat dan aan de bestaande retrospective — geen nieuwe retro-ronde.
+
+### Fase: retrospective (afsluiting van élke afgeronde run)
+
+De laatste stap voor je een ticket als klaar meldt — na de oplevering (`delivered`) en na een afgerond researchpad (`research_done`). Hervat je een ticket dat al terminaal is met `retrospective_done: false` of zonder dat veld (sessie weggevallen, oud dossier), doe de retro dan alsnog vóór de terminale melding.
+
+**Doel: de plugin verbeteren, niet dit ticket.** Elke run zit vol project- en ticketspecifieke kennis; daarvan is maar een klein deel bruikbaar voor het abstracte proces. Jij schrijft deze retro zelf — geen agent: de agents kennen alleen hun eigen fase, jij hebt de hele run gezien, inclusief de momenten waarop de gebruiker moest bijsturen.
+
+1. **Signalen ophalen.** Loop de run langs op de plekken waar het *proces* schuurde, niet waar de code schuurde. Gebruik `history` in `state.json` plus de bestanden in WORK_DIR:
+   - `plan-feedback.md` — waarom was het eerste plan niet goed genoeg? Miste de planner structureel iets?
+   - `test-feedback.md` en `test_rounds` — wat kwam de tester pas laat tegen dat eerder had gekund?
+   - `review-report.md` en `review_rounds` — welke review-punten waren voorkomen met één regel in `code-standards.md`?
+   - `clarifications.md`, `diagnosis.md`, `diagnosis-results.md` — had een scherpere vraag of checklist een hele ronde gescheeld?
+   - checkpoints — moest de gebruiker je corrigeren, iets twee keer vragen, of iets tonen dat je oversloeg?
+   - operationele wrijving — geweigerde agent-spawns, ontbrekende toegang, verkeerde branch, HANDMATIG-punten die automatisch hadden gekund, tijd verloren aan iets dat de skill had kunnen voorschrijven.
+
+2. **Filteren — drie vragen per kandidaat.** Alleen wat op alle drie ja is, gaat in de retro:
+   - **Herhaalt het zich?** Zou dit bij een willekeurig ánder ticket in een willekeurig ánder project ook gebeuren? Nee → weg.
+   - **Landt het in de plugin?** Is de fix een wijziging in een plugin-bestand (`skills/work/SKILL.md`, een agent onder `agents/`, een bestand onder `criteria/`)? Zit de fix in klantcode of projectconfig, dan hoort hij hier niet: shop-kennis gaat naar `test-instructions.md` (project-geheugen), codewerk naar een ticket.
+   - **Is het concreet?** Kun je benoemen welk bestand hóe zou moeten veranderen? "Beter communiceren" is geen leerpunt; "de tester moet toegang verifiëren vóór hij aan de admin-checks begint, want anders markeert hij alles als HANDMATIG" wel.
+
+   **Niets verzinnen.** Een run die soepel liep levert geen leerpunten op — schrijf dat dan op. Verzonnen verbeterpunten kosten de gebruiker meer tijd dan ze opleveren. Twijfel je of iets een patroon of een incident is, zeg dat er dan bij.
+
+3. **Wegschrijven** naar `WORK_DIR/process-retrospective.md` (bestaat het al: append, nooit overschrijven):
+
+   ```markdown
+   # Procesretrospective ticket #<id> — <titel>
+   Datum: <YYYY-MM-DD> · type: <type> · rondes: plan <n>, test <n>, review <n>
+
+   ## Leerpunt 1 — <korte titel>
+   **Wat gebeurde er:** <observatie, met verwijzing naar het bestand of moment als bewijs>
+   **Wat het kostte:** <extra ronde / handmatige stap / verkeerd spoor / alleen wrijving>
+   **Abstract patroon:** <de generieke vorm, los van dit ticket en dit project>
+   **Voorstel:** <plugin-bestand> — <wat er zou moeten veranderen>
+   **Zekerheid:** patroon / één keer gezien
+
+   ## Niet meegenomen
+   <observaties die ticket- of projectspecifiek bleken, met waar ze wél thuishoren — zo is zichtbaar dat ze bewust zijn afgevallen>
+   ```
+
+4. **Aggregeren** in `~/.claude/ticket-work/process-learnings.md`: append elk leerpunt (níet de "Niet meegenomen"-sectie) als blok met kop `## <YYYY-MM-DD> · <project-key>#<id> — <korte titel>` en dezelfde velden. Eén doorlopend logboek over alle projecten, zodat de gebruiker niet per werkmap hoeft te zoeken als hij de plugin bijwerkt. Bestaat het bestand niet: maak het aan met een korte kop die uitlegt wat het is en dat hij er zelf in streept. Nooit overschrijven, nooit iets uit dat bestand weghalen — wat verwerkt is bepaalt hij.
+
+5. **State bijwerken**: `retrospective_done: true` + history-regel. Doe dit vóór de terugkoppeling — een tool-call ná je tekst verbergt die tekst.
+
+6. **Terugkoppelen in de chat**, in hetzelfde bericht als de terminale afsluiting (MR-URL of research-rapport). Toon de leerpunten **integraal** als gewone berichttekst; verwijs niet alleen naar het bestand (zie de handover-regel). Noem daarbij de vindplaats van `process-retrospective.md` en `process-learnings.md`, en zeg expliciet dat de plugin **niet** automatisch wordt aangepast: de gebruiker verwerkt zelf wat hij overneemt. Geen leerpunten? Eén regel volstaat ("de run liep zonder proceswrijving — niets toe te voegen"). Beëindig daarna je beurt.
+
+De retro schrijft **uitsluitend** in `~/.claude/ticket-work/` — nooit in de plugin-repo en nooit in de projectrepo (ijzeren regel 3). Het `Voorstel`-veld verwíjst naar een plugin-bestand zodat de gebruiker weet waar het thuishoort; je opent of wijzigt dat bestand niet, ook niet als het leerpunt evident is. Dit is een voorstel om te lezen, geen wijziging. De gebruiker beslist wat er in het proces landt en voert het zelf door.
 
 ## Overige regels
 
