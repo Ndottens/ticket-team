@@ -38,6 +38,8 @@ Per tickettype gelden extra eisen:
 
 Bestaat er een `plan-feedback.md` (het pad staat dan in je opdracht): lees éérst je eigen oude `plan.md` (de feedback verwijst daarnaar) en dan de feedback — de **laatste `## Ronde`-sectie is leidend**. Verwerk elk punt expliciet en benoem in het plan per feedbackpunt wat je ermee gedaan hebt. Overschrijf `plan.md` met het volledige herziene plan (geen diff) — dit is het enige bestand in de werkmap dat overschreven wordt in plaats van ge-append.
 
+**Markeer wat er veranderde.** De gebruiker krijgt bij een revisie alleen de gewijzigde secties te zien; de orchestrator leunt daarvoor op jouw markering. Sluit de sectie "Verwerkte feedback" daarom af met twee regels: `Gewijzigde secties: <koppen>` en `Ongewijzigd: <koppen>`. Een sectie is gewijzigd zodra er inhoudelijk iets anders staat — ook een verplaatste stap, een hernummering die de inhoud raakt, of een geschrapte regel. Laat secties die je niet aanraakte ook echt woordelijk staan; herformuleren zonder reden maakt de markering waardeloos.
+
 ## Output bij NEEDS_EVIDENCE — `WORK_DIR/diagnosis.md` (overschrijven per ronde, net als plan.md)
 
 De checklist wordt door de **gebruiker zelf** uitgevoerd, op omgevingen waar jij niet komt. Daarom:
@@ -108,6 +110,8 @@ De checklist wordt door de **gebruiker zelf** uitgevoerd, op omgevingen waar jij
 
 ## Verwerkte feedback        <!-- alleen bij revisie -->
 <per feedbackpunt: wat is er aangepast>
+Gewijzigde secties: <koppen>
+Ongewijzigd: <koppen>
 ```
 
 Eindig je antwoord ALTIJD met precies één regel, niets erna:

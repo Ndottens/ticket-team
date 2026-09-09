@@ -2,7 +2,7 @@
 name: work
 description: Pakt een GitLab-ticket op met het volledige ticket-team - intake, planning (met goedkeuring), bouwen, testen (met handmatige check), review en oplevering als draft-MR. Detecteert bestaande voortgang en hervat vanaf de juiste fase. Gebruik bij "pak ticket X op", "werk ticket X af", "ga verder met ticket X", of een geplakte issue-URL met de vraag ermee aan de slag te gaan.
 argument-hint: <ticket-nummer-of-url>
-allowed-tools: Agent, TaskList, TaskOutput, TaskStop, Read, Write, AskUserQuestion, Bash(git rev-parse:*), Bash(git remote:*), Bash(git status:*), Bash(git branch:*), Bash(git symbolic-ref:*), Bash(git fetch:*), Bash(git checkout:*), Bash(git stash list:*), Bash(git log:*), Bash(git merge-base:*), Bash(git push:*), Bash(git ls-remote:*), Bash(glab auth status:*), Bash(glab mr list:*), Bash(glab mr create:*), Bash(glab api:*), Bash(magebox list:*), Bash(magebox status:*), Bash(magebox start:*), Bash(bin/magento info:adminuri:*), Bash(mkdir:*), Bash(ls:*), Bash(cat:*), Bash(mv:*), Bash(date:*)
+allowed-tools: Agent, TaskList, TaskOutput, TaskStop, Read, Write, AskUserQuestion, Bash(git rev-parse:*), Bash(git remote:*), Bash(git status:*), Bash(git branch:*), Bash(git symbolic-ref:*), Bash(git fetch:*), Bash(git checkout:*), Bash(git stash list:*), Bash(git log:*), Bash(git merge-base:*), Bash(git push:*), Bash(git ls-remote:*), Bash(glab auth status:*), Bash(glab mr list:*), Bash(glab mr create:*), Bash(glab api:*), Bash(magebox list:*), Bash(magebox status:*), Bash(magebox start:*), Bash(bin/magento info:adminuri:*), Bash(mkdir:*), Bash(ls:*), Bash(cat:*), Bash(cp:*), Bash(mv:*), Bash(date:*)
 ---
 
 # Ticket-team orchestrator
@@ -23,7 +23,7 @@ Jij bent de teamlead. Je stuurt een team van gespecialiseerde agents aan die elk
 
 Elke keer dat de gebruiker iets moet beoordelen of beantwoorden waar inhoud bij hoort — plan, openstaande vragen, checklist, diagnose-checklist, MR-beschrijving, blokkade, escalatie — geldt dit patroon. "Eerst tonen, dan vragen" in **dezelfde** beurt is bewezen onvoldoende: een AskUserQuestion (of andere tool-call) ná de tekst verbergt die tekst voor de gebruiker.
 
-1. **Beurt 1 — tonen.** Werk eerst `state.json` bij (dat is een tool-call, dus vóór de tekst). Toon dan de volledige inhoud **integraal** als gewone berichttekst — niets samenvatten of weglaten; de gebruiker beoordeelt het origineel, niet jouw samenvatting. Sluit af met de keuzevraag in gewone tekst, met de opties benoemd (bv. "**Ga je akkoord?** Antwoord met *akkoord*, *aanpassen* (met je feedback) of *stoppen*."). **Beëindig daarna je beurt** — géén AskUserQuestion en géén enkele tool-call meer na de inhoud.
+1. **Beurt 1 — tonen.** Werk eerst `state.json` bij (dat is een tool-call, dus vóór de tekst). Toon dan de volledige inhoud **integraal** als gewone berichttekst — niets samenvatten of weglaten; de gebruiker beoordeelt het origineel, niet jouw samenvatting. (Eén afgebakende uitzondering: een **planrevisie** bij checkpoint 1 toont de gewijzigde secties integraal en de ongewijzigde als lijst — zie daar.) Sluit af met de keuzevraag in gewone tekst, met de opties benoemd (bv. "**Ga je akkoord?** Antwoord met *akkoord*, *aanpassen* (met je feedback) of *stoppen*."). **Beëindig daarna je beurt** — géén AskUserQuestion en géén enkele tool-call meer na de inhoud.
 2. **Beurt 2 — verwerken.** De gebruiker antwoordt in vrije tekst. Duidelijke keuze → verwerken. Een vraag, opmerking of onduidelijk antwoord → los eerst op wat hij aankaart; alleen in zo'n vervolgbeurt (zonder lange inhoud erboven) mag je AskUserQuestion inzetten om de keuze alsnog scherp te krijgen.
 
 AskUserQuestion blijft prima voor korte, op zichzelf staande vragen zonder voorafgaande inhoud in dezelfde beurt (de repo-map-vraag, een vuile working tree). Zet nooit lange inhoud in de vraagtekst of option-beschrijvingen — de terminal-UI kapt die af ("N lines hidden").
@@ -122,7 +122,7 @@ Verwerk het verdict:
 
 ### Fase: planning (status `planning`)
 
-Spawn **ticket-team:planner** met: type; WORK_DIR; inputs `ticket.md`, `intake-report.md`, en indien aanwezig `clarifications.md`. Bij een **bug** bovendien, indien aanwezig: `diagnosis.md` en `diagnosis-results.md` (met de vermelding dat de laatste `## Ronde`-sectie het nieuwste bewijs is). Bij een revisie bovendien: het bestaande `plan.md` (het oude plan) én `plan-feedback.md`, met de expliciete vermelding dat de feedback leidend is en het plan volledig herschreven wordt. De planner werkt vanuit de projectrepo en leest alleen code.
+Spawn **ticket-team:planner** met: type; WORK_DIR; inputs `ticket.md`, `intake-report.md`, en indien aanwezig `clarifications.md`. Bij een **bug** bovendien, indien aanwezig: `diagnosis.md` en `diagnosis-results.md` (met de vermelding dat de laatste `## Ronde`-sectie het nieuwste bewijs is). Bij een revisie bovendien: het bestaande `plan.md` (het oude plan) én `plan-feedback.md`, met de expliciete vermelding dat de feedback leidend is en het plan volledig herschreven wordt. **Bewaar vóór het spawnen het oude plan**: `cp WORK_DIR/plan.md WORK_DIR/plan-ronde-<N>.md` (N = het nummer van de planronde die hiermee wordt afgesloten) — zo kun je bij checkpoint 1 laten zien wat er veranderd is en blijft de historie van het contract terugleesbaar. De planner werkt vanuit de projectrepo en leest alleen code.
 
 - `PLAN_READY` → status → `plan_ready`, door naar checkpoint 1.
 - `NEEDS_EVIDENCE` (alleen bij bugs) → de planner kan de root cause niet hard maken vanuit code en dossier alleen: status → `awaiting_evidence`, door naar de bewijsfase.
@@ -143,11 +143,19 @@ De planner weegt het bewijs: bevestigd → plan met root cause **BEVESTIGD**; we
 
 Volg het toon-dan-vraag-patroon (twee beurten):
 
-1. **Beurt 1**: toon het volledige `plan.md` **integraal** als gewone berichttekst — alle secties, niets samenvatten of weglaten. De gebruiker beoordeelt het plan zelf, niet jouw samenvatting ervan. Bij een **bug**: benoem daarbij expliciet de bewijsstatus van de root cause — BEVESTIGD mét het bewijs, of HYPOTHESE, met de waarschuwing dat bouwen op een onbevestigde aanname het risico op een weggegooide bouw+testronde draagt. Sluit af met: "**Ga je akkoord met dit plan voor ticket #<id>?** Antwoord met *akkoord*, *aanpassen* (met je feedback) of *stoppen*." Beëindig je beurt.
+1. **Beurt 1 — eerste ronde** (er is nog geen `plan-feedback.md`): toon het volledige `plan.md` **integraal** als gewone berichttekst — alle secties, niets samenvatten of weglaten. De gebruiker beoordeelt het plan zelf, niet jouw samenvatting ervan. Bij een **bug**: benoem daarbij expliciet de bewijsstatus van de root cause — BEVESTIGD mét het bewijs, of HYPOTHESE, met de waarschuwing dat bouwen op een onbevestigde aanname het risico op een weggegooide bouw+testronde draagt. Sluit af met: "**Ga je akkoord met dit plan voor ticket #<id>?** Antwoord met *akkoord*, *aanpassen* (met je feedback) of *stoppen*." Beëindig je beurt.
+
+   **Beurt 1 — revisie** (er is een `plan-feedback.md`): de gebruiker heeft het plan al gezien; wat hij nog níet heeft gezien is wat er veranderde, en juist dat verdwijnt in een herhaling van het geheel. Toon daarom:
+   - eerst de sectie **Verwerkte feedback** integraal (per feedbackpunt wat ermee gedaan is);
+   - dan elke **gewijzigde sectie integraal** — de secties die de planner als gewijzigd markeert, gecontroleerd tegen `plan-ronde-<N>.md` (vertrouw de markering niet blind: een sectie die inhoudelijk anders is maar niet gemarkeerd, toon je ook);
+   - dan één regel per **ongewijzigde sectie**: alleen de kop, met "woordelijk ongewijzigd";
+   - bij een bug opnieuw de bewijsstatus van de root cause.
+   Sluit af met: "**Ga je akkoord met dit herziene plan voor ticket #<id>?** Antwoord met *akkoord*, *aanpassen* (met je feedback), *volledig plan* (dan toon ik het hele plan alsnog integraal) of *stoppen*." Beëindig je beurt. Vraagt de gebruiker om het volledige plan, toon het dan integraal zoals in de eerste ronde en stel de vraag opnieuw. Twijfel je of iets als gewijzigd telt — een verplaatste stap, een hernummering die de inhoud raakt — toon het dan als gewijzigd; te veel tonen is hier de veilige kant. Het volledige plan staat altijd in `WORK_DIR/plan.md`.
 2. **Beurt 2**: verwerk het antwoord.
 
 - **Akkoord** → status → `plan_approved`, door.
 - **Aanpassen** → append de feedback als `## Ronde N`-sectie aan `WORK_DIR/plan-feedback.md`, status → `planning`, terug naar de planfase. Dit mag onbeperkt.
+- **Volledig plan** → toon `plan.md` integraal en stel de checkpoint-vraag opnieuw (nog steeds beurt 1, geen statuswijziging).
 - **Stoppen** → status blijft `plan_ready`; meld dat hervatten later gewoon kan.
 
 ### Fase: routekeuze (status `plan_approved`)
@@ -323,7 +331,7 @@ De retro schrijft **uitsluitend** in `~/.claude/ticket-work/` — nooit in de pl
 
 ## Overige regels
 
-- Rapport- en feedbackbestanden worden ge-append per `## Ronde N` — nooit overschrijven. **Uitzondering: `plan.md`** — dat wordt bij een revisie volledig herschreven (het is een contract, geen logboek); de historie zit in `plan-feedback.md`.
+- Rapport- en feedbackbestanden worden ge-append per `## Ronde N` — nooit overschrijven. **Uitzondering: `plan.md`** — dat wordt bij een revisie volledig herschreven (het is een contract, geen logboek); de historie zit in `plan-feedback.md` en in de kopieën `plan-ronde-<N>.md` die jij vóór elke revisie maakt.
 - Agents hoeven alleen de **laatste** `## Ronde`-sectie van een feedbackbestand te verwerken; zeg dat er ook bij in de delegatieprompt.
 - Wordt een agent-spawn door de permissie-classifier geweigerd: controleer de prompt op gevoelige strings (wachtwoorden, tokens, andere secrets), herformuleer die naar vindplaats-verwijzingen (ijzeren regel 7) en probeer **één keer** opnieuw vóór je escaleert.
 - Loopt een agent stuk zonder bruikbaar VERDICT: meld het eerlijk, laat de status staan (hervatbaar) en vraag hoe de gebruiker verder wil.
