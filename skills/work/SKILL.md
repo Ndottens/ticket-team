@@ -57,10 +57,12 @@ Werkmap: `WORK_DIR = ~/.claude/ticket-work/<bron-project-key>/<ticket-id>`, waar
 
 ## Stap 2 — State
 
+**Pluginversie bepalen (altijd, vóór je de state leest):** `cat ${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` en pak het `version`-veld — dit is `PLUGIN_VERSION`. Elke commit aan de plugin verhoogt dit nummer; het is de enige manier om achteraf te zien met welke versie van het proces een run gedraaid heeft. Noem de versie in elke start- en hervat-melding en zet hem in de state (zie hieronder).
+
 Lees `WORK_DIR/state.json`.
 
-- **Bestaat niet** → nieuw ticket. Check éérst of er al een remote branch voor dit ticket bestaat: `git ls-remote --heads origin "fix/<id>-*" "feature/<id>-*" "<id>-*"` — het derde patroon (`<id>-<sluggified-titel>`) is wat GitLab zelf genereert bij "Create branch" vanaf een issue. Treffer → waarschuw: er is eerder (mogelijk op een andere machine) aan dit ticket gewerkt; vraag of de gebruiker die branch wil voortzetten (dan `git fetch` + checkout en state reconstrueren voor zover mogelijk) of echt vers wil starten. Daarna: `mkdir -p WORK_DIR`, schrijf de initiële state (zie formaat), meld "Ticket #<id> wordt opgepakt" en start bij `new`.
-- **Bestaat wel** → hervatten: meld "Hervat ticket #<id> — status: <status>". Wijkt `repo_path` af van de huidige repo-checkout: meld dat en vraag bevestiging voordat je doorgaat. Staat `stash_ref` gevuld: herinner de gebruiker eraan dat er nog een stash van hem klaarstaat. Ga de dispatch-loop in bij de opgeslagen status.
+- **Bestaat niet** → nieuw ticket. Check éérst of er al een remote branch voor dit ticket bestaat: `git ls-remote --heads origin "fix/<id>-*" "feature/<id>-*" "<id>-*"` — het derde patroon (`<id>-<sluggified-titel>`) is wat GitLab zelf genereert bij "Create branch" vanaf een issue. Treffer → waarschuw: er is eerder (mogelijk op een andere machine) aan dit ticket gewerkt; vraag of de gebruiker die branch wil voortzetten (dan `git fetch` + checkout en state reconstrueren voor zover mogelijk) of echt vers wil starten. Daarna: `mkdir -p WORK_DIR`, schrijf de initiële state (zie formaat, met `plugin_version` = PLUGIN_VERSION en `plugin_versions` = `[PLUGIN_VERSION]`), meld "Ticket #<id> wordt opgepakt (plugin v<PLUGIN_VERSION>)" en start bij `new`.
+- **Bestaat wel** → hervatten: meld "Hervat ticket #<id> — status: <status> (plugin v<PLUGIN_VERSION>)". Vergelijk PLUGIN_VERSION met `plugin_version` in de state. **Verschilt hij** (of ontbreekt het veld — oud dossier): zet `plugin_version` op de nieuwe waarde, voeg hem toe aan `plugin_versions`, schrijf een history-regel `plugin_updated <oud of "onbekend"> → <nieuw>` en meld het in de hervat-melding ("dit dossier is gestart op v<oud>; vanaf nu draait het op v<nieuw>"). Zo is achteraf per fase te zien welke procesversie erachter zat. Wijkt `repo_path` af van de huidige repo-checkout: meld dat en vraag bevestiging voordat je doorgaat. Staat `stash_ref` gevuld: herinner de gebruiker eraan dat er nog een stash van hem klaarstaat. Ga de dispatch-loop in bij de opgeslagen status.
 
 `state.json`-formaat (alle velden altijd aanwezig, `null` waar onbekend):
 
@@ -82,10 +84,14 @@ Lees `WORK_DIR/state.json`.
   "test_rounds": 0,
   "mr_url": null,
   "retrospective_done": false,
+  "plugin_version": "<PLUGIN_VERSION>",
+  "plugin_versions": [ "<PLUGIN_VERSION>" ],
   "updated_at": "<ISO-datum>",
-  "history": [ { "at": "<ISO>", "event": "created" } ]
+  "history": [ { "at": "<ISO>", "event": "created", "plugin_version": "<PLUGIN_VERSION>" } ]
 }
 ```
+
+`plugin_version` is de versie waarop het dossier nú draait; `plugin_versions` is de lijst van alle versies die het dossier heeft gezien, in volgorde. Een run die over een plugin-update heen loopt, is zo terug te lezen: de history-regel `plugin_updated` markeert het moment.
 
 Statussen: `new`, `waiting_for_context`, `planning`, `awaiting_evidence`, `plan_ready`, `plan_approved`, `building`, `build_failed`, `built`, `tested`, `manual_ok`, `review_fixing`, `ready_for_delivery`, `tweaking`, `delivered`, `research_done`.
 
@@ -309,6 +315,7 @@ De laatste stap voor je een ticket als klaar meldt — na de oplevering (`delive
    ```markdown
    # Procesretrospective ticket #<id> — <titel>
    Datum: <YYYY-MM-DD> · type: <type> · rondes: plan <n>, test <n>, review <n>
+   Pluginversie: v<PLUGIN_VERSION>   <!-- meerdere versies gezien: "v0.2.0 → v0.2.3 (update na fase <X>)" -->
 
    ## Leerpunt 1 — <korte titel>
    **Wat gebeurde er:** <observatie, met verwijzing naar het bestand of moment als bewijs>
@@ -316,12 +323,13 @@ De laatste stap voor je een ticket als klaar meldt — na de oplevering (`delive
    **Abstract patroon:** <de generieke vorm, los van dit ticket en dit project>
    **Voorstel:** <plugin-bestand> — <wat er zou moeten veranderen>
    **Zekerheid:** patroon / één keer gezien
+   **Pluginversie:** v<versie waarop de fase draaide waar dit speelde>   <!-- alleen nodig als de run meerdere versies zag -->
 
    ## Niet meegenomen
    <observaties die ticket- of projectspecifiek bleken, met waar ze wél thuishoren — zo is zichtbaar dat ze bewust zijn afgevallen>
    ```
 
-4. **Aggregeren** in `~/.claude/ticket-work/process-learnings.md`: append elk leerpunt (níet de "Niet meegenomen"-sectie) als blok met kop `## <YYYY-MM-DD> · <project-key>#<id> — <korte titel>` en dezelfde velden. Eén doorlopend logboek over alle projecten, zodat de gebruiker niet per werkmap hoeft te zoeken als hij de plugin bijwerkt. Bestaat het bestand niet: maak het aan met een korte kop die uitlegt wat het is en dat hij er zelf in streept. Nooit overschrijven, nooit iets uit dat bestand weghalen — wat verwerkt is bepaalt hij.
+4. **Aggregeren** in `~/.claude/ticket-work/process-learnings.md`: append elk leerpunt (níet de "Niet meegenomen"-sectie) als blok met kop `## <YYYY-MM-DD> · v<pluginversie> · <project-key>#<id> — <korte titel>` en dezelfde velden. De versie in de kop is die waarop de fase draaide waar het leerpunt speelde; zo ziet de gebruiker bij het verwerken direct of een leerpunt over de huidige versie gaat of over een oudere, mogelijk al aangepaste versie. Eén doorlopend logboek over alle projecten, zodat de gebruiker niet per werkmap hoeft te zoeken als hij de plugin bijwerkt. Bestaat het bestand niet: maak het aan met een korte kop die uitlegt wat het is en dat hij er zelf in streept. Nooit overschrijven, nooit iets uit dat bestand weghalen — wat verwerkt is bepaalt hij.
 
 5. **State bijwerken**: `retrospective_done: true` + history-regel. Doe dit vóór de terugkoppeling — een tool-call ná je tekst verbergt die tekst.
 

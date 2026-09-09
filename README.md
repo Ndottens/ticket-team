@@ -30,7 +30,16 @@ Twee bestanden bevatten placeholders die je zelf moet invullen (de agents waarsc
 
 Daarnaast is er `criteria/writing-style.md` (al ingevuld, aanpasbaar): de schrijfstijlgids die AI-patronen weert uit alle tekst richting GitLab of de klant — MR-beschrijvingen, MR-comments, concept-klantvragen en concept-vervolgtickets. Gebaseerd op de MIT-gelicenseerde "Humanizer", vertaald naar onze context; volledig in de plugin opgenomen, geen externe afhankelijkheid.
 
-Let op: na globale installatie draait Claude Code een **geïnstalleerde kopie** van de plugin. Heb je de criteria (of iets anders in de plugin) aangepast, werk de plugin dan bij: `/plugin marketplace update ticket-team` en daarna de plugin updaten via `/plugin`. Tijdens het sleutelen aan de plugin zelf is `claude --plugin-dir /home/elgentos/workspace/prive/ai-work` handiger — die gebruikt altijd de live bestanden.
+De marketplace is van het type *directory* en wijst rechtstreeks naar deze repo-map. Claude Code laadt de plugin daardoor uit de **live bestanden**: een commit hier is in de eerstvolgende sessie actief (of direct na `/reload-plugins`). `/plugin marketplace update ticket-team` kan geen kwaad, maar is voor een directory-bron geen voorwaarde. De map `~/.claude/plugins/cache/ticket-team/` is een oude installatiekopie die niet gebruikt wordt.
+
+## Versiebeheer
+
+De plugin heeft een versienummer in `.claude-plugin/plugin.json`. Dat nummer is de enige manier om achteraf te zien met welke versie van het proces een run gedraaid heeft, dus:
+
+- **Elke commit verhoogt het versienummer**, in dezelfde commit. Een verwerkte retrospective of andere proceswijziging verhoogt het middelste cijfer (`0.2.0` → `0.3.0`); een tekstcorrectie of kleine fix het laatste (`0.2.0` → `0.2.1`). Zet een git-tag `v<versie>` op de commit.
+- **De orchestrator leest de versie bij elke start en hervatting** en meldt hem in de chat ("Ticket #<id> wordt opgepakt (plugin v0.2.0)"). Hij schrijft hem in `state.json` (`plugin_version`, plus `plugin_versions` voor alle versies die het dossier heeft gezien) en logt een `plugin_updated`-regel als een dossier na een update wordt hervat.
+- **Retrospectives en het logboek dragen de versie**: de kop van elke `process-retrospective.md` en elk blok in `process-learnings.md` vermeldt op welke versie het leerpunt speelde. Zo zie je bij het verwerken direct of feedback over de huidige versie gaat of over een oudere die inmiddels is aangepast.
+- `/ticket-team:status` opent met de draaiende versie en waarschuwt bij dossiers die op een oudere versie zijn gestart.
 
 ## Gebruik
 
