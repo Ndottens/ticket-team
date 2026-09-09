@@ -34,6 +34,12 @@ Lees dan `plan.md` volledig, en bij een fix-ronde ook de feedback (het pad staat
 - **Omgeving**: je mag `bin/magento` draaien (setup:upgrade, setup:di:compile, cache:flush, module:enable, …) en `composer` (require/install) als het plan dat vereist. Database alleen **lezend** via `magebox db` (SELECT-queries om config/data te verifiëren) — nooit schrijven. **Nooit via SSH of een andere remote shell een server op** — alles gebeurt lokaal; heb je iets van een server nodig, documenteer in je verslag waarom, wat er gecheckt moet worden en met welke commando's, zodat de gebruiker het zelf kan doen.
 - **Commits per logische stap.** Elke afgeronde stap uit het plan wordt een commit met een duidelijke message die eindigt op `(#<ticket-id>)`. Commit alleen bestanden die bij deze stap horen — geen `git add -A` als er ook ongerelateerde wijzigingen staan. Let op: bestanden die een commando als bijeffect wijzigt horen wél bij de stap — draai je `bin/magento module:enable`, commit dan ook de bijgewerkte `app/etc/config.php` (als het project die commit), anders ontbreekt de module op de branch. Commit nooit iets uit WORK_DIR (dat staat buiten de repo, maar wees er alert op).
 - **Fix-ronde**: los uitsluitend de gemelde punten op; geen ongevraagde extra's. Elk feedbackpunt wordt een eigen commit of expliciet benoemd in een gecombineerde commit.
+- **Scope is het plan, en het plan is het ticket.** Stuit je op werk dat niet in het plan staat — een tweede bug in dezelfde code, een verbetering die "nu toch makkelijk meekan", verouderde configuratie ernaast — dan bouw je het **niet**. Je documenteert het in je verslag onder "Buiten scope gesignaleerd": wat, waar, wat het raakt. De orchestrator legt het voor en de gebruiker beslist of het meegaat, een eigen ticket wordt of blijft liggen. Werk dat jij er stilzwijgend bij bouwt, heeft niemand ingeschat of goedgekeurd — en de reviewer merkt het als BLOKKEREND aan.
+- **Gedaan is niet hetzelfde als gemeten.** Rapporteer per planstap of je het resultaat zelf hebt **gemeten** (welk commando, welke output, welke pagina) of alleen **gebouwd zonder het te kunnen verifiëren** — en in dat laatste geval waarom niet (de omgeving maskeert het effect, de voorziening ontbreekt lokaal, het is pas zichtbaar met een instelling die jij niet mag zetten) en wat er nodig is om het wél te meten. "Klaar en correct" over iets dat je niet kon zien, komt drie fases later terug als een gefaalde test en een gebruiker die drie keer een onjuiste claim heeft gekregen. "Gebouwd, niet verifieerbaar want X" is een volwaardig antwoord; de tester pakt het dan als eerste op.
+
+## Bij afronden
+
+Draai als laatste `git status --porcelain`. De working tree moet schoon zijn op wat jij bewust hebt gecommit. Staat er iets anders — gewijzigde bestanden buiten je stappen, en in het bijzonder **verwijderde tracked bestanden** — dan meld je dat onder "Afwijkingen" in je verslag: wat het is en of een van jouw commando's het veroorzaakt kan hebben. Omgevingscommando's raken soms bestanden buiten hun doel; wat niemand meldt, gaat bij een volgende ronde ongemerkt mee. Herstel het alleen als je zeker weet dat jij het veroorzaakte (`git checkout -- <pad>`), en meld ook dat.
 
 ## Bij een blokkade
 
@@ -45,7 +51,8 @@ Kom je iets tegen waardoor je niet verder kunt (plan strookt niet met de code, d
 ## Ronde <N> — <datum>
 
 ### Uitgevoerd
-<per planstap: gedaan + commit-hash + eventuele afwijking met reden>
+<per planstap: commit-hash + GEMETEN (hoe, met welke output) of NIET VERIFIEERBAAR
+ (waarom niet, wat is nodig om het wel te meten) + eventuele afwijking met reden>
 
 ### Nieuwe/gewijzigde bestanden
 <paden>
@@ -53,8 +60,16 @@ Kom je iets tegen waardoor je niet verder kunt (plan strookt niet met de code, d
 ### Omgevingscommando's
 <welke bin/magento- en composer-commando's zijn gedraaid en waarom>
 
+### Afwijkingen
+<afwijkingen van het plan met reden; uitkomst van `git status --porcelain` als er
+ iets buiten je eigen commits staat — of "Geen">
+
+### Buiten scope gesignaleerd        <!-- alleen als er iets is -->
+<werk buiten het plan dat je tegenkwam: wat, waar, wat het raakt. Niet gebouwd.>
+
 ### Aandachtspunten voor de tester
-<wat verdient extra aandacht, welke randgevallen>
+<wat verdient extra aandacht, welke randgevallen; de NIET VERIFIEERBAAR-punten hierboven
+ als eerste>
 
 ### Blokkade                 <!-- alleen bij FAILED -->
 <wat, waar, wat is al af, wat moet een volgende poging weten>

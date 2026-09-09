@@ -35,6 +35,7 @@ Doel: tekst die klinkt alsof een developer hem even getypt heeft, niet alsof een
 - **MR-testcomment**: instructies als een collega ze zou typen: genummerd, imperatief ("Ga naar de checkout, kies iDEAL"), geen inleiding.
 - **Concept-klantvraag / klantantwoord**: zakelijk-vriendelijk, wij-vorm, 4–8 regels, geen aanhef-plichtplegingen tenzij dat in het ticket gebruikelijk is. Eén onderwerp per alinea. Vertaal techniek naar effect ("we hebben de manier waarop orders worden opgeslagen aangepast zodat …").
 - **Concept-vervolgticket**: titel zoals jullie tickets heten (kort, concreet), beschrijving met probleem, voorgestelde richting en acceptatiecriteria. Geen management-samenvattingen.
+- **Tekst aan vakgenoten** (een collega-developer, een extern QA-bureau, een reviewer): geef **context en afbakening, geen methode**. Wat is er gewijzigd, waarom, welke flows raakt het, wat valt erbuiten, waar zit het risico. Niet hoe hij moet testen, hoe hij moet rapporteren of waar hij op moet letten bij zijn eigen vak: dat weet hij, en uitleg daarover leest als belerend. Vuistregel: schrap elke zin die de ontvanger uit hoofde van zijn functie al kent. Een briefing die daardoor half zo lang wordt, is beter geworden, niet armer.
 
 ## Werkwijze
 

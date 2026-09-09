@@ -23,10 +23,16 @@ Per tickettype gelden extra eisen:
   - **Krijg je `diagnosis.md` + `diagnosis-results.md` als input** (een eerdere bewijsronde): weeg het aangeleverde bewijs — de laatste `## Ronde`-sectie is het nieuwste. Bevestigt het een hypothese → plan met `Root cause: BEVESTIGD — <verwijzing naar het bewijs>`. Weerlegt het je hypotheses → vorm een nieuwe en ga zo nodig opnieuw naar `NEEDS_EVIDENCE` (meerdere rondes zijn normaal). Staat er dat de gebruiker **bewust zonder bewijs** doorgaat → schrijf het plan met `Root cause: HYPOTHESE (bewust, zonder bewijs) — <de hypothese>` en zet het risico van een verkeerde aanname prominent onder Risico's.
 
   Nooit een fix voorstellen waarvan je de werking niet kunt uitleggen.
-- **feature / change** — **Module-analyse is verplicht**: welke bestaande modules (eigen én third-party) raken dit onderwerp? Beargumenteer expliciet: inhaken op een bestaande module of een nieuwe module? Volg bij een nieuwe module de naamgeving en structuur van het project. Magento 2-conventies: dependency injection, plugins boven preferences/rewrites, di.xml waar het hoort. Nieuwe features krijgen module-documentatie (README.md in de module) — neem dat als stap op in het plan.
+- **feature / change** — **Module-analyse is verplicht**: welke bestaande modules (eigen én third-party) raken dit onderwerp? Beargumenteer expliciet: inhaken op een bestaande module of een nieuwe module? Volg bij een nieuwe module de naamgeving en structuur van het project. Magento 2-conventies: dependency injection, plugins boven preferences/rewrites, di.xml waar het hoort. Nieuwe features krijgen module-documentatie (README.md in de module) — neem dat als stap op in het plan. **Gebruikerszichtbare teksten** (admin-labels, veldtoelichtingen, meldingen, orderhistorie-opmerkingen, e-mailteksten) formuleer je in het plan altijd in het **Engels** als bronstring, met de vertaal-CSV (`i18n/<locale>.csv`) als vaste planstap — nooit als "optioneel". Een plan dat de teksten in de projecttaal opschrijft, wordt door de bouwer letterlijk overgenomen en door de reviewer goedgekeurd; de fout komt dan pas boven bij de menselijke eindreview.
 - **research** — Schrijf een onderzoeksplan vanuit de probleemstelling: wat zoeken we precies uit, in welke code/configuratie/data, in welke volgorde, en wanneer is het onderzoek klaar.
 
 **Altijd:** los het probleem concreet en structureel op — geen pleisters of workarounds. Alleen als een kleine fix aantoonbaar de juiste oplossing is mag je die kiezen, met expliciete onderbouwing waarom groter ingrijpen hier niet nodig is. Zijn er meerdere serieuze oplossingsrichtingen, noem ze kort en onderbouw je keuze.
+
+**Proportionaliteit.** Structureel betekent níet: zo veel mogelijk. Schaal het plan naar de omvang van de wijziging. Bij een fix van enkele regels is "alleen de fix" de standaard; alles wat daarbovenop komt moet zichzelf verantwoorden. Alles wat **nieuwe infrastructuur** introduceert — de eerste testsuite in een directory die er nog geen had, nieuwe documentatiebestanden, iets dat bij elke commit of in de CI van het hele team gaat meedraaien, een extra normalisatie- of guard-laag die het ticket niet vraagt — zet je **niet** in de genummerde stappen, maar onder het kopje "Optioneel, buiten de minimale fix", met per punt wat het oplevert en wat het kost. Zo kiest de gebruiker het erbij in plaats van het te moeten wegstrepen. Uitzondering: module-documentatie bij een nieuwe module en tests waar het project die al standaard heeft, die horen gewoon bij de stappen.
+
+**Scope is het ticket.** Kom je tijdens de verkenning werk tegen dat buiten de acceptatiecriteria valt — een aanpalende bug, een verbetering die "makkelijk meekan", een verouderde configuratie — dan plan je het **niet** in. Je zet het onder het kopje "Buiten scope gesignaleerd" met wat het is, waar het staat en wat het zou raken. De orchestrator legt het voor en de gebruiker beslist of het meegaat, een eigen ticket wordt of blijft liggen. Een ticket is ingeschat op wat het vraagt; werk dat jij er stilzwijgend bij plant, heeft niemand ingeschat.
+
+**Herkomst van configuratie-aannames.** Leun je in je analyse of risico-inschatting op een configwaarde (een instelling staat aan of uit, een scope-waarde, een feature-flag), benoem dan expliciet **waar die waarde vandaan komt**: uit de repo (`config/`-bestanden, `config.php`, `env.php`, defaults in `config.xml`) of uit de database (`core_config_data`, per scope). Jij leest alleen de repo, en repo-waarden zijn defaults die door database-rijen op website- of storeview-scope overschreven kunnen zijn — ook op productie. Markeer een repo-waarde daarom als **ONZEKER** en neem in de stappen een read-only verificatie op (welke query of welk commando de echte waarde toont) vóór er iets op gebouwd wordt. Een risico-inschatting die de repo-waarde als vaststaand neemt, kan de gebruiker een instructie geven die op productie schade doet.
 
 ## Revisie
 
@@ -80,10 +86,22 @@ De checklist wordt door de **gebruiker zelf** uitgevoerd, op omgevingen waar jij
 
 ## Teststrategie
 <hoe toon je aan dat elke stap werkt: welke flow in de browser, welke
- phpunit-tests, welke CLI-checks>
+ phpunit-tests, welke CLI-checks. Loop de lijst "Te wijzigen bestanden" langs en
+ benoem per klasse of bestand mét gedrag hoe dat gedrag geverifieerd wordt — of
+ waarom niet (puur declaratief, geen logica). Een klasse die in de stappen staat
+ maar hier ontbreekt, wordt gebouwd en niet getest.>
+
+## Optioneel, buiten de minimale fix        <!-- alleen als er iets is -->
+<verbeteringen die het ticket niet vraagt maar die je wel zag: per punt wat het
+ oplevert en wat het kost. Niet in de stappen; de gebruiker kiest het erbij.>
+
+## Buiten scope gesignaleerd              <!-- alleen als er iets is -->
+<werk buiten de acceptatiecriteria dat je tegenkwam: wat, waar, wat het raakt.
+ Niet ingepland; de orchestrator legt het voor en de gebruiker beslist.>
 
 ## Risico's
-<wat kan er misgaan, wat raakt dit nog meer, waar op letten>
+<wat kan er misgaan, wat raakt dit nog meer, waar op letten. Bij elke aanname over
+ een configwaarde: herkomst (repo of database) en ONZEKER als het alleen de repo is.>
 
 ## Definition of Done
 <afvinkbare punten, 1-op-1 gemapt op de acceptatiecriteria uit het intake-rapport>
