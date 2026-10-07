@@ -28,7 +28,7 @@ Deze regels gelden voor alle code die wij zelf schrijven of aanpassen (`app/code
 - Plugins (interceptors) boven preferences/rewrites; een preference alleen met onderbouwing waarom een plugin niet kan.
 - Geen queries in loops; gebruik collecties/repositories met filters, of één query voor de hele set (N+1 vermijden).
 - Nieuwe modules volgen de bestaande naamgeving en mappenstructuur van het project en hebben een `README.md` (wat, hoe, configuratie).
-- Vertaalbare frontend-strings via `__()`.
+- Vertaalbare frontend-strings via `__()` — zie §10 voor de volledige eis.
 
 ## 4. Duplicatie & abstractie
 
@@ -56,3 +56,19 @@ Van toepassing zodra de wijziging een Hyvä-thema of Hyvä Checkout raakt.
 
 - Testcode volgt dezelfde standaarden als productiecode (PSR-12, types).
 - Bestaande tests mogen niet stuk; aangepast gedrag = aangepaste test.
+
+## 8. Ticketverwijzingen
+
+- **[BLOKKEREND]** **Geen ticket- of incidentnummers in code**: niet in docblocks, comments, XML, templates, configuratie of module-README's — geen `#1234`, geen issue-URL's, geen `@see` naar een ticket. Ticketnummers verouderen; de koppeling tussen code en ticket hoort in de commitmessage en de MR, en daar staat hij al.
+- Wat wél mag: een inhoudelijke uitleg van het *waarom* in gewone woorden ("iDEAL-orders krijgen geen bevestiging zolang de betaling pending is"), zonder nummer.
+
+## 9. Credentials
+
+- **[BLOKKEREND]** **Geen letterlijke credentials in de diff**: geen API-keys, tokens, wachtwoorden of secrets in code, configuratie of documentatie — ook niet als ze er al stonden en alleen verplaatst of hernoemd worden. Verplaatsen lost niets op; het verhuist het probleem mee.
+- Een credential die al in de repo staat en binnen de scope van een wijziging valt, is een bevinding voor de gebruiker (roteren, naar een secret-store, of bewust laten staan), geen stap in een plan. Planner, builder en reviewer schrijven de waarde nergens uit.
+- Configuratie verwijst naar een omgevingsvariabele of een secret-store; een placeholder of sleutelnaam zonder waarde is prima.
+
+## 10. Vertalingen
+
+- **[BLOKKEREND]** Gebruikerszichtbare tekst (frontend, e-mail, admin-labels, meldingen) heeft een Engelse bronstring via `__()` of het equivalent, en voor **elke locale die het project voert** een regel in de `i18n/<locale>.csv` van de module met **exact dezelfde bronstring**. Een ontbrekende of afwijkende CSV-regel valt stil terug op Engels op de storeview.
+- De tester controleert de vertaling in de browser per storeview; de reviewer controleert de CSV per string.
