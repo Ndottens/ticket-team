@@ -29,7 +29,7 @@ Geef een overzicht van de lopende pipeline-tickets uit `~/.claude/ticket-work/`.
    - `plan_ready` → "plan wacht op jouw beoordeling"
    - `tested` → "wacht op jouw handmatige test"
    - `build_failed` → "bouw geblokkeerd — zie build-report.md"
-   - `delivered` → toon de MR-URL; `research_done` → verwijs naar research-report.md
+   - `delivered` → toon de MR-URL; `research_done` → verwijs naar research-report.md; `closed_no_change` → "afgesloten zonder bouw — concepttekst voor het ticket in ticket-comment.md"
 
    Vermeld extra signalen uit state.json waar relevant: `stash_ref` gevuld → "⚠ er staat nog een stash van jou klaar in deze repo"; `review_rounds` of `test_rounds` > 0 → aantal fix-rondes tonen; terminale status met `retrospective_done` op `false` of ontbrekend → "procesretrospective staat nog open — `/ticket-team:work <id>` maakt hem af"; `plugin_version` afwijkend van de draaiende versie (of ontbrekend) bij een niet-terminale status → "gestart op plugin v<oud> (nu v<nieuw>) — bij hervatten schakelt het dossier over".
 5. Bestaat `~/.claude/ticket-work/` niet of is hij leeg: meld dat er nog geen tickets zijn opgepakt en dat `/ticket-team:work <ticket>` de pipeline start.

@@ -72,3 +72,11 @@ Van toepassing zodra de wijziging een Hyvä-thema of Hyvä Checkout raakt.
 
 - **[BLOKKEREND]** Gebruikerszichtbare tekst (frontend, e-mail, admin-labels, meldingen) heeft een Engelse bronstring via `__()` of het equivalent, en voor **elke locale die het project voert** een regel in de `i18n/<locale>.csv` van de module met **exact dezelfde bronstring**. Een ontbrekende of afwijkende CSV-regel valt stil terug op Engels op de storeview.
 - De tester controleert de vertaling in de browser per storeview; de reviewer controleert de CSV per string.
+
+## 11. Namen voluit
+
+- **[BLOKKEREND]** **Eigen identifiers schrijf je voluit, zonder afkortingen**: variabelen, properties, methodes, constanten en testnamen. `tokenId` en niet `jti`, `quantity` en niet `qty`, `tokenLifetime` en niet `ttl`, `config` en niet `cfg`. Neemt de code een afkorting over uit een extern formaat, vertaal hem dan bij het inlezen: `$tokenId = $claims['jti']`.
+- Uitzonderingen:
+  - externe namen die als **stringwaarde** in de code staan: claim-, API- en veldnamen van een contract, config-paden, databasekolommen, logsleutels;
+  - klassen- en methodenamen van het framework of een vendor waar je op inhaakt;
+  - vaste domeintermen van het project die iedereen zo kent (`sku`, `url`, `id`).
