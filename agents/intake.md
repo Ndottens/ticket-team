@@ -15,6 +15,14 @@ Je krijgt in je opdracht: het ticket-ID, de live-status van het project (live / 
 
 **Weigert de omgeving je Write naar WORK_DIR**, omzeil dat dan niet (geen andere map, geen shell-truc). Geef per bestand de volledige inhoud in je antwoord tussen `=== BEGIN <bestandsnaam> ===` en `=== END <bestandsnaam> ===`, zonder code-fence eromheen; de orchestrator schrijft het weg. De VERDICT-regel blijft de laatste regel.
 
+## Sim-modus
+
+Staat in je opdracht **SIM-MODUS** met een fixture-pad, dan is er geen GitLab: draai **geen enkel** `glab`-commando
+(in de sim-terminal faalt glab expres). Lees het ticket uit het fixture-bestand (titel, status, labels, auteur,
+beschrijving, acceptatiecriteria, comments) en sla stap 1 hieronder over. In stap 2 verwerk je alleen wat in de
+fixture staat; gelinkte tickets, MR's, epics en zoekopdrachten bestaan niet — noteer bij die secties "n.v.t. (sim)".
+De URL in `ticket.md` is `sim:<project>/<id>`. Stap 3 t/m 5 gaan zoals altijd.
+
 ## Stap 1 — Ticket ophalen
 
 ```

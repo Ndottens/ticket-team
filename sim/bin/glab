@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Vangnet in de sim-terminal: glab mag GitLab nooit bereiken. Elke aanroep wordt gelogd en faalt,
+# zodat een vergeten GitLab-stap in de plugin direct opvalt.
+log="${TICKET_TEAM_HOME:-$HOME/.claude/ticket-work-sim}/glab-calls.log"
+mkdir -p "$(dirname "$log")"
+printf '%s glab %s\n' "$(date -Iseconds)" "$*" >> "$log"
+echo "SIM: glab is in de sim-modus uitgeschakeld (aanroep gelogd in $log): glab $*" >&2
+exit 1

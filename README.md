@@ -53,6 +53,7 @@ De plugin heeft een versienummer in `.claude-plugin/plugin.json`. Dat nummer is 
 /ticket-team:work https://gitlab.elgentos.nl/klant/magento2/-/issues/795   # altijd de volledige URL
 /ticket-team:work 795            # kaal nummer = hervatten (mag alleen als het één bestaand dossier raakt)
 /ticket-team:status              # waar was ik gebleven, over alle projecten
+/tt [795|base]                    # direct (0 tokens): wie heeft de lokale URL, welke tickets lopen; en wisselen
 ```
 
 Geef bij een **nieuw** ticket altijd de volledige issue-URL — dan staat ondubbelzinnig vast in welk GitLab-project het leeft (ticketnummers bestaan in élk project). Een kaal nummer werkt alleen om te hervatten en alleen als het exact één bestaand dossier raakt.
@@ -69,7 +70,50 @@ Vangrails: de test-fix-loop stopt na 3 rondes en de review-fix-loop na 2 — daa
 
 **Nog een kleine wijziging ná goedkeuring of oplevering?** Vraag het gewoon: de tweak-fase bouwt alleen dát, doet een snelle regressiecheck in plaats van de volle testronde, pusht naar de bestaande MR en vraagt jou of het een herreview verdient. Grote wijzigingen gaan alsnog door de volledige machinerie.
 
-Testen gaat automatisch: de pipeline detecteert de test-URL via `magebox list`, start de omgeving zo nodig (`magebox start`), leidt de admin-URL af via `bin/magento info:adminuri` en maakt lokaal een admin-testaccount aan als dat er nog niet is. De plugin levert een **eigen headless browser** mee (aparte Playwright-server — je ziet dus geen venster verschijnen) en de tester bouwt per project een `test-instructions.md` op (inlogflow, testaccounts, valkuilen) — één keer uitvogelen, elk volgend ticket profiteert. Bij meerdere onafhankelijke scenario's draaien er **parallelle testers** (browserwerk bij één tester, phpunit/CLI-scenario's parallel ernaast).
+Testen gaat automatisch: de pipeline detecteert de test-URL uit `.magebox.yaml` (`scripts/env-info.py`), claimt de gedeelde URL (zie hieronder), leidt de admin-URL af via `bin/magento info:adminuri` en maakt lokaal een admin-testaccount aan als dat er nog niet is. De plugin levert een **eigen headless browser** mee (aparte Playwright-server — je ziet dus geen venster verschijnen) en de tester bouwt per project een `test-instructions.md` op (inlogflow, testaccounts, valkuilen) — één keer uitvogelen, elk volgend ticket profiteert. Bij meerdere onafhankelijke scenario's draaien er **parallelle testers** (browserwerk bij één tester, phpunit/CLI-scenario's parallel ernaast).
+
+## Parallel werken met worktrees (vanaf v0.5.0)
+
+Bij elk nieuw ticket vraagt de plugin: **worktree** of **checkout**. Kies je worktree, dan krijgt het ticket bij het begin van de bouw een eigen map naast de checkout (`~/workspace/<klant>/magento2-<id>`), en kun je andere tickets van hetzelfde project tegelijk laten lopen.
+
+- **Eén terminal per ticket, altijd geopend in `magento2/`.** Typ `/ticket-team:work <ticket>`; de plugin verplaatst die terminal zelf naar de worktree. Hervatten gaat net zo.
+- **De tabtitel** toont `<klant>/<map> [#<id> <titel>]`; **de regel onder de prompt** toont in elke terminal welke map de lokale URL nu serveert, van welk ticket, of er een test loopt en wie de DB-claim heeft.
+- **Eén URL, gedeeld.** Alle worktrees van een project delen één magebox-omgeving (URL, database, Redis, OpenSearch). Een ticket claimt de URL vóór het testen en vóór jouw handmatige test; is hij van een ander ticket, dan **vraagt de plugin eerst** (*overnemen* / *wachten*). Hij controleert na elke test of de URL niet tussendoor gewisseld is (bv. door een `magebox start` in een andere terminal) — dan telt de test niet.
+- **Zelf kijken en wisselen:** `/tt` (overzicht), `/tt 795`, `/tt base`. Een direct commando van de mod: het draait meteen, ook terwijl Claude bezig is, en kost geen tokens. Loopt er een test van een ander ticket, dan wisselt het pas met `--force`.
+- **Harde regels in de mod** (alleen in ticket-terminals): `magebox stop`/`restart` en een kale `magebox start` worden geweigerd (wisselen gaat via `url-switch.sh`), en in de sim-modus elke `glab`-aanroep. Klaar een tester, dan haalt een hook zelf de testmarkering uit de lock.
+- **Meldingen:** wacht een ticket-terminal op jou (plan, handmatige test, oplevering, een vraag), dan krijg je een desktopmelding — handig met meerdere terminals.
+- **Wat gedeeld is en wat niet:** gedeeld zijn de database en `pub/media` (symlink: alle afbeeldingen en uploads op één plek). Per worktree apart: de code, een eigen kopie van `vendor/` en de andere genegeerde bestanden (composer, builds en debugwerk raken de checkout dus niet), en lege `generated/`, `var/` (o.a. de cache) en `pub/static`. Logins blijven bij een wissel staan (PHP-sessies staan centraal), behalve bij projecten met sessies in Redis. Grote losse bestanden in de projectroot (archieven, dumps > 100 MB) gaan niet mee. Een worktree kost ±1 GB en wordt na de draft-MR opgeruimd; de branch blijft.
+- **Database:** een ticket met `db_schema.xml`, data-patches of module-toggles is *DB-rakend*: de plugin laat er maar één tegelijk bouwen. Er wordt geen snapshot gemaakt en nooit een database teruggezet: een teruggezette database past niet meer bij de code van andere tickets die intussen `setup:upgrade` draaiden.
+- **Overstappen** kan op elk moment: "zet #795 in een worktree" of "terug naar de checkout". Tickets van vóór v0.5.0 krijgen bij hervatten één keer het aanbod.
+- Nooit `magebox stop`/`restart` zolang er worktrees zijn: `stop` haalt de vhost van het hele project weg.
+
+De mechaniek zit in scripts (`scripts/`): `worktree-create.sh` (met `worktree-setup.py`), `worktree-remove.sh`, `url-switch.sh`, `env-info.py` (de serveer-check) en `env-lock.py` (de lock, in `~/.claude/ticket-work/env-locks/`).
+
+## Tokenverbruik bijhouden
+
+Na elke beurt telt een hook (`hooks/usage.py`, Stop) het verbruik van de terminal op voor het ticket dat erin draait en schrijft het naar `usage.json` in het dossier: per agent (type, model), per fase van de orchestrator en per tool. Het script draait buiten het model en print niets — het kost dus geen tokens, en het rekent elke keer opnieuw uit (geen optellen, geen loops; ongewijzigd logboek = niets doen). Fouten gaan stil naar `usage-errors.log`.
+
+```
+python3 -I scripts/usage-report.py ~/.claude/ticket-work/<project>/<id>   # één ticket
+python3 -I scripts/usage-report.py --all                                  # alle tickets: per agent, fase, tickettype, tools
+```
+
+`/ticket-team:status` toont per ticket het verbruik in API-waarde (wat het via de API had gekost — op een abonnement betaal je dit niet, maar je limiet loopt ermee vol), en elk eindbericht toont de verdeling per agent in dollars en procenten. Na een flink aantal tickets laat `--all` zien waar het systeem het meeste kost — de basis om te optimaliseren zonder kwaliteit in te leveren.
+
+## Ontwikkelen en simuleren
+
+De plugin draait live uit deze map. **Wissel hier nooit van branch en ontwikkel hier niet direct**: maak een worktree van deze repo (`git worktree add ../ai-work-worktrees -b feature/<naam>`), hernoem de plugin daar tijdelijk naar `ticket-team-dev` in `.claude-plugin/plugin.json` (dan botsen commando's en agents niet met de geïnstalleerde versie) en test in een aparte terminal.
+
+**Sim-modus** — de hele pipeline tegen een wegwerp-demoshop, zonder GitLab:
+
+```
+cd ~/workspace/ttsim/magento2 && bash ~/workspace/prive/ai-work-worktrees/sim/start.sh
+/ticket-team-dev:work sim:ttsim/101
+```
+
+`sim/start.sh` zet `TICKET_TEAM_HOME=~/.claude/ticket-work-sim` (echte dossiers blijven onaangeroerd) en `TICKET_TEAM_SIM=1`, zet een `glab`-stub vooraan in `PATH` (elke aanroep wordt gelogd en faalt) en weigert te starten als `origin` een echte remote is. Nep-tickets staan in `sim/fixtures/ttsim/` (bij de start gekopieerd naar `~/.claude/ticket-work-sim/fixtures/`). De demoshop: `magebox new` (MageOS + sample data), met een lokale bare repo als origin en een module `Ttsim_Base` waar de nep-tickets aan werken.
+
+Scenario's voor een nieuwe versie: één ticket in een worktree (101), twee terminals die de URL willen (101 + 102), een handmatige `magebox start` midden in een test, een gekilde terminal met lock, een oud dossier dat overstapt, een frontend-ticket met eigen build (103), een DB-rakend ticket (104) en de checkout-modus als regressie (105).
 
 ## Procesretrospective
 
