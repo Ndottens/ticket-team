@@ -1,0 +1,14 @@
+{
+  "name": "ticket-team",
+  "description": "Marketplace voor de ticket-team plugin.",
+  "owner": {
+    "name": "Ndottens"
+  },
+  "plugins": [
+    {
+      "name": "ticket-team",
+      "source": "./",
+      "description": "Multi-agent team dat GitLab-tickets oppakt: intake, planning, bouwen, testen, review en oplevering als draft-MR."
+    }
+  ]
+}

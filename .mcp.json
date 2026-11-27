@@ -1,0 +1,6 @@
+{
+  "browser": {
+    "command": "npx",
+    "args": ["@playwright/mcp@0.0.84", "--headless", "--sandbox", "--isolated", "--ignore-https-errors", "--allow-unrestricted-file-access", "--codegen", "none"]
+  }
+}
