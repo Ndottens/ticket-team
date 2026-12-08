@@ -1,7 +1,6 @@
 # ticket-team
 
-Claude Code-plugin die een GitLab-ticket van een Magento 2-project oppakt met een team van agents:
-**intake → plan → bouwen → testen → review → draft-MR**. Jij keurt op vaste momenten goed; de rest loopt vanzelf.
+Claude Code-plugin die een GitLab-ticket van een Magento 2-project oppakt met een team van agents: intake, plan, bouwen, testen, review en een draft-MR. Jij keurt op vaste momenten goed, de rest loopt vanzelf.
 
 ## Installatie
 
@@ -10,7 +9,7 @@ Claude Code-plugin die een GitLab-ticket van een Magento 2-project oppakt met ee
 /plugin install ticket-team@ticket-team
 ```
 
-Vereisten: `glab` geauthenticeerd op je GitLab-host, een lokale omgeving via magebox, en Claude Code gestart vanuit de projectrepo. Bij het eerste gebruik maakt de plugin `~/.claude/ticket-work/config.json` aan (alleen `user_name`, uit git). Andere basismap: `TICKET_TEAM_HOME`.
+Je hebt nodig: `glab`, ingelogd op je GitLab-host, een lokale omgeving via magebox, en Claude Code gestart vanuit de projectrepo. Bij het eerste gebruik maakt de plugin `~/.claude/ticket-work/config.json` aan, met alleen `user_name` uit je git-config. Een andere basismap stel je in met `TICKET_TEAM_HOME`.
 
 ## Gebruik
 
@@ -23,62 +22,76 @@ Vereisten: `glab` geauthenticeerd op je GitLab-host, een lokale omgeving via mag
 
 ## Wat het doet
 
-1. **Intake** haalt het ticket op (beschrijving, alle comments, gelinkte issues en MR's), toetst het aan `criteria/intake-criteria.md` en bepaalt het type: bug, feature, change of research. Onduidelijk → gerichte vragen aan jou.
-2. **Planner** schrijft `plan.md` (kort contract) en `analysis.md` (bewijs). Bij een bug zonder bevestigde root cause krijg je eerst een read-only bewijs-checklist om zelf te draaien.
-3. **Jij keurt het plan goed** (of stuurt bij).
-4. **Builder** bouwt op een feature branch, commit per stap.
-5. **Tester** verifieert elk acceptatiecriterium (headless browser, phpunit, CLI) en geeft jou een checklist voor wat handmatig moet.
-6. **Reviewer** toetst de diff aan de Magento2-phpcs-ruleset, `criteria/code-standards.md`, het plan en security/performance.
-7. **Jij bevestigt de oplevering**: een draft-MR met `Closes`-regel en testinstructies.
-8. **Retrospective**: leerpunten over de plugin zelf, niet over het ticket.
+1. Intake haalt het ticket op met beschrijving, alle comments en gelinkte issues en MR's. Het toetst het ticket aan `criteria/intake-criteria.md` en bepaalt het type: bug, feature, change of research. Is het ticket onduidelijk, dan krijg je gerichte vragen.
+2. De planner schrijft `plan.md` (een kort contract) en `analysis.md` (het bewijs). Heeft een bug nog geen bevestigde root cause, dan krijg je eerst een read-only checklist om zelf te draaien.
+3. Jij keurt het plan goed of stuurt bij.
+4. De builder bouwt op een feature branch en commit per stap.
+5. De tester controleert elk acceptatiecriterium met de headless browser, phpunit of de CLI. Wat niet automatisch kan, komt als checklist bij jou.
+6. De reviewer legt de diff naast de Magento2-phpcs-ruleset, `criteria/code-standards.md` en het plan, en kijkt naar security en performance.
+7. Jij bevestigt de oplevering: een draft-MR met `Closes`-regel en testinstructies.
+8. De retrospective levert leerpunten over de plugin zelf op, niet over het ticket.
 
-Research-tickets stoppen na een onderzoeksrapport met advies voor een vervolgticket (geen branch, geen MR). Een kleine wijziging achteraf gaat via een lichte tweak-ronde.
+Een research-ticket eindigt met een onderzoeksrapport en advies voor een vervolgticket, zonder branch of MR. Een kleine wijziging achteraf gaat via een lichte tweak-ronde.
 
-**Vaste regels**
-- GitLab wordt alleen gelezen. De enige schrijfactie is de draft-MR, na jouw akkoord.
-- Alleen lokale omgevingen. De browser breekt af op elke host die niet lokaal is; 2FA, IP-restricties en HTTP-auth worden nooit omzeild.
-- Werk buiten de acceptatiecriteria wordt gemeld, niet stilzwijgend meegenomen of weggelaten. Jij beslist.
-- Elke uitkomst zegt of hij gemeten, via een vervangende route gemeten of alleen beweerd is.
-- Test-fix stopt na 3 rondes, review-fix na 2; daarna beslis jij.
+### Vaste regels
+
+- De pipeline leest GitLab alleen. De enige schrijfactie is de draft-MR, na jouw akkoord.
+- Alleen lokale omgevingen. De browser breekt af op elke host die niet lokaal is. 2FA, IP-restricties en HTTP-auth omzeilt de plugin nooit.
+- Agents melden werk buiten de acceptatiecriteria. Ze nemen het niet stilzwijgend mee en laten het ook niet stilzwijgend weg. Jij beslist.
+- Bij elke uitkomst staat of hij echt gemeten is, via een vervangende route gemeten, of alleen beweerd.
+- Na 3 test-fixrondes of 2 review-fixrondes stopt de loop en beslis jij.
 
 ## Hoe het werkt
 
-**Orchestrator en agents.** `skills/work/SKILL.md` is de orchestrator: een dispatcher die per status de juiste fase laadt uit `skills/work/phases/`. Het werk doen subagents met elk een eigen context en beperkte rechten (`agents/`):
+### Orchestrator en agents
+
+`skills/work/SKILL.md` is de orchestrator. Die leest de status van het dossier en laadt de bijbehorende fase uit `skills/work/phases/`. Het werk doen subagents uit `agents/`, elk met een eigen context en beperkte rechten:
 
 | Agent | Doet | Model |
 |---|---|---|
 | intake | ticket-dossier opbouwen, alleen GitLab lezen | Sonnet |
-| planner | root cause / module-analyse / onderzoeksplan | standaard |
+| planner | root cause, module-analyse of onderzoeksplan | standaard |
 | builder | plan uitvoeren, code schrijven | standaard |
-| tester | acceptatiecriteria verifiëren | Sonnet |
+| tester | acceptatiecriteria controleren | Sonnet |
 | reviewer | diff reviewen | Sonnet |
-| researcher | onderzoek uitvoeren (code, git, read-only db) | Sonnet |
+| researcher | onderzoek in code, git en (read-only) database | Sonnet |
 | scout | één opzoekvraag: vindplaatsen met citaten, geen conclusie | Sonnet |
 | advisor | één oordeelsvraag in een verse context | Opus |
 
-**Dossier buiten de repo.** Alle state staat in `~/.claude/ticket-work/<ticket-project>/<id>/`: `state.json`, rapporten, plan, tests en `usage.json`. Daardoor kun je dagen later in een nieuwe sessie hervatten. Per shop staan daarnaast `test-instructions.md`, `test-reference.md` en `testkit.json` (inlogflow, testaccounts, happy flows), die de eerste tester op een project aanmaakt.
+### Dossier buiten de repo
 
-**Scripts in plaats van modelbeurten** (`scripts/`). `tt.py` doet de administratie: state bijwerken, verdicts verwerken, rapporten archiveren, branch-guard, URL- en DB-claims. `tt-scenario.py` maakt van JSON-scenario's (`testkit/SCENARIO.md`) een script dat de browser in één aanroep afspeelt. `tt-flows.py` waarschuwt als de diff een happy flow raakt die het plan niet noemt. `tt-retro.py` verzamelt de signalen voor de retro, `usage-report.py` het verbruik.
+Alle state staat in `~/.claude/ticket-work/<ticket-project>/<id>/`: `state.json`, rapporten, plan, tests en `usage.json`. Zo kun je dagen later in een nieuwe sessie verder. Per shop staan er ook `test-instructions.md`, `test-reference.md` en `testkit.json` met de inlogflow, testaccounts en happy flows. Die maakt de eerste tester op een project aan.
 
-**Hooks en mod** (`hooks/`):
-- `title.py`: tabtitel met ticket.
-- `agent-stop.py`: schrijft het rapport van een agent weg als die zelf niet in het dossier mocht schrijven, en haalt de testmarkering uit de lock.
-- `usage.py`: telt na elke beurt het tokenverbruik per agent, fase en tool op in `usage.json`.
-- `mod.tsx`: het `/tt`-commando, de statusregel, desktopmeldingen als een ticket op jou wacht, en harde blokkades in ticket-terminals: `magebox stop`/`restart`/kale `start`, 2FA omzeilen en schrijven in de gedeelde database.
+### Scripts in plaats van modelbeurten
 
-**Browser.** Een eigen headless Playwright-MCP (`.mcp.json`, vastgezet op `@playwright/mcp@0.0.84`) met `--sandbox`, `--isolated` en `--codegen none`, zodat afgespeelde scripts en testwachtwoorden niet terug in de context komen.
+`tt.py` doet de administratie: state bijwerken, verdicts verwerken, rapporten archiveren, de branch-guard en de claims op URL en database. `tt-scenario.py` zet JSON-scenario's (formaat in `testkit/SCENARIO.md`) om in een script dat de browser in één aanroep afspeelt. `tt-flows.py` waarschuwt als de diff een happy flow raakt die niet in het plan staat. `tt-retro.py` verzamelt de signalen voor de retro en `usage-report.py` toont het verbruik.
 
-**Worktrees.** Per ticket kies je *worktree* of *checkout*. Een worktree komt naast de hoofdcheckout (`magento2-<id>`) zodat tickets parallel kunnen lopen. Alle worktrees van een project delen één magebox-omgeving: URL, database, Redis, OpenSearch en `pub/media`. Code, `vendor/`, `generated/`, `var/` en `pub/static` zijn per worktree. Een lock in `~/.claude/ticket-work/env-locks/` regelt wie de URL heeft (`env-lock.py`, `url-switch.sh`). Na elke test wordt gecontroleerd of de URL niet tussendoor gewisseld is. Tickets die het databaseschema raken bouwen één tegelijk; er wordt nooit een database teruggezet. De worktree wordt na de MR opgeruimd, de branch blijft.
+### Hooks en mod
+
+- `title.py` zet het ticket in de tabtitel.
+- `agent-stop.py` schrijft het rapport van een agent weg als die zelf niet in het dossier mocht schrijven, en haalt de testmarkering uit de lock.
+- `usage.py` telt na elke beurt het tokenverbruik per agent, fase en tool op in `usage.json`.
+- `mod.tsx` levert het `/tt`-commando, de statusregel en een desktopmelding als een ticket op jou wacht. In ticket-terminals blokkeert hij `magebox stop`, `restart` en een kale `start`, het omzeilen van 2FA en schrijven in de gedeelde database.
+
+### Browser
+
+De plugin heeft een eigen headless Playwright-MCP in `.mcp.json`, vastgezet op `@playwright/mcp@0.0.84`. Hij draait met `--sandbox` en `--isolated`. Met `--codegen none` komen afgespeelde scripts en testwachtwoorden niet terug in de context.
+
+### Worktrees
+
+Per ticket kies je tussen een worktree en de gewone checkout. Een worktree komt naast de hoofdcheckout (`magento2-<id>`), zodat tickets tegelijk kunnen lopen. Alle worktrees van een project delen één magebox-omgeving: URL, database, Redis, OpenSearch en `pub/media`. Code, `vendor/`, `generated/`, `var/` en `pub/static` heeft elke worktree apart.
+
+Een lock in `~/.claude/ticket-work/env-locks/` houdt bij welk ticket de URL heeft (`env-lock.py`, `url-switch.sh`). Na elke test controleert de plugin of de URL tussendoor niet gewisseld is. Tickets die het databaseschema raken, bouwen één voor één, en de plugin zet nooit een database terug. Na de MR ruimt de plugin de worktree op. De branch blijft staan.
 
 ## Aanpassen
 
 - `criteria/intake-criteria.md`: wanneer een ticket duidelijk genoeg is.
-- `criteria/code-standards.md`: teamconventies voor de reviewer (`[BLOKKEREND]` dwingt een fix-ronde af).
+- `criteria/code-standards.md`: teamconventies voor de reviewer. Een regel met `[BLOKKEREND]` dwingt een fixronde af.
 - `criteria/writing-style.md`: schrijfstijl voor alle tekst richting GitLab of klant.
 
 ## Ontwikkelen
 
 - Werk in een git-worktree van deze repo en hernoem de plugin daar tijdelijk naar `ticket-team-dev` in `.claude-plugin/plugin.json`, zodat hij niet botst met de geïnstalleerde versie. Start met `claude --plugin-dir <pad>` en herlaad met `/reload-plugins`.
-- Elke commit verhoogt de versie in `plugin.json` (proceswijziging: middelste cijfer, fix: laatste cijfer). De versie komt in elk dossier en elke retro terecht.
-- **Sim-modus**: `bash sim/start.sh` vanuit een wegwerp-demoshop, daarna `/ticket-team-dev:work sim:ttsim/101`. Er wordt een aparte `TICKET_TEAM_HOME` gebruikt, `glab` is een stub die faalt, en de nep-tickets staan in `sim/fixtures/`.
+- Elke commit verhoogt de versie in `plugin.json`: het middelste cijfer bij een proceswijziging, het laatste bij een fix. Elk dossier en elke retro legt vast op welke versie hij liep.
+- Sim-modus: draai `bash sim/start.sh` vanuit een wegwerp-demoshop en daarna `/ticket-team-dev:work sim:ttsim/101`. Het script zet een aparte `TICKET_TEAM_HOME` en vervangt `glab` door een stub die altijd faalt. De nep-tickets staan in `sim/fixtures/`.
 - Verwerkte leerpunten uit `~/.claude/ticket-work/process-learnings.md` archiveer je met `python3 -I scripts/learnings-archive.py`. De plugin past zichzelf nooit aan.

@@ -1,7 +1,7 @@
 {
   "name": "ticket-team",
   "description": "Multi-agent team dat GitLab-tickets oppakt: intake, planning, bouwen, testen, review en oplevering als draft-MR. Parallelle tickets per project via git worktrees. Start met /ticket-team:work <ticket>.",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "author": {
     "name": "Ndottens"
   }
