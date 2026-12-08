@@ -2,7 +2,7 @@
 # Start een sim-terminal voor ticket-team-dev: eigen state-map, nep-tickets, glab uitgeschakeld.
 #
 # Gebruik (vanuit de hoofdcheckout van de demoshop, net als bij echt werk):
-#   cd ~/workspace/ttsim/magento2 && bash ~/workspace/prive/ai-work-worktrees/sim/start.sh
+#   cd ~/workspace/ttsim/magento2 && bash /pad/naar/ticket-team/sim/start.sh
 #
 # Daarna: /ticket-team-dev:work sim:ttsim/<id>   (tickets staan in <sim-home>/fixtures/ttsim/)
 set -euo pipefail

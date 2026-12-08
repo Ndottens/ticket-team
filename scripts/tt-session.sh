@@ -3,7 +3,7 @@
 # van de orchestrator in de context staan. Alleen voor deze sessie; je gewone settings blijven ongewijzigd.
 #
 # Gebruik: bash tt-session.sh [extra argumenten voor claude]
-#   bv. een alias:  alias ctt='bash ~/workspace/prive/ai-work/scripts/tt-session.sh'
+#   bv. een alias:  alias ctt='bash /pad/naar/ticket-team/scripts/tt-session.sh'
 #
 # Controleer na de start met /context dat de andere plugins echt weg zijn: of --settings enabledPlugins
 # overschrijft, hangt af van de versie van Claude Code.
